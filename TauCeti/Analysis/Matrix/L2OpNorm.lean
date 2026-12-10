@@ -7,12 +7,16 @@ module
 
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Mathlib.LinearAlgebra.Matrix.Kronecker
+import Mathlib.Analysis.Matrix.Hermitian
 public import TauCeti.Analysis.InnerProductSpace.UnitarilyInvariantSeminorm.OpNorm
 public import TauCeti.Analysis.Matrix.EuclideanLin
+import Mathlib.Algebra.Order.Star.Real
+import TauCeti.Analysis.InnerProductSpace.QuadraticForm.OpNorm
 import TauCeti.Analysis.InnerProductSpace.Trace.OpNorm
 import TauCeti.Analysis.Matrix.Frobenius
 import TauCeti.Analysis.OperatorIdeal.ApproximationNumber.EckartYoung
 import TauCeti.LinearAlgebra.Matrix.DotProduct
+import TauCeti.LinearAlgebra.Matrix.PosSemidef.LDL
 
 /-!
 # The `ℓ²` operator norm as a normed real algebra
@@ -75,11 +79,15 @@ rather than restricting scalars, so that no algebra diamond arises.
   constant `c` with `∑ᵢ |(A a)ᵢ|² ≤ c² ∑ⱼ |aⱼ|²` for all `a`.
   `Matrix.mulVec_dotProduct_mulVec_self_le` is the dot-product form of the first for real
   matrices.
+* `Matrix.IsHermitian.l2_opNorm_le_of_forall_abs_re_inner_le`: a uniform absolute bound on the
+  Hermitian quadratic form bounds the operator norm.
 * `Matrix.l2_opNNNorm_le_iff_lipschitzWith_mulVec_add` and
   `Matrix.lipschitzWith_l2_opNNNorm_mulVec_add`: `‖A‖` is the least Lipschitz constant of the
   affine map `x ↦ A x + b` between Euclidean spaces.
 * `Matrix.l2_opNorm_sq_le_iff_posSemidef`: for `C ≥ 0`, `‖A‖² ≤ C` exactly when
-  `C • 1 - Aᴴ * A` is positive semidefinite.
+  `C • 1 - Aᴴ * A` is positive semidefinite. For a rational matrix and a rational `C`,
+  `Matrix.l2_opNorm_map_ratCast_sq_le_iff_posSemidef` states the condition over `ℚ`, where a
+  rational `LDLᵀ` factorization certifies it exactly.
 * `Matrix.forall_sum_norm_sq_mulVec_le_iff_conjTranspose` and
   `Matrix.forall_sum_norm_sq_mulVec_le_iff_vecMul`: the duality principle of the large sieve.
   For `C ≥ 0`, the inequality `∑ᵢ |∑ⱼ Aᵢⱼ aⱼ|² ≤ C ∑ⱼ |aⱼ|²` for all `a` holds exactly when
@@ -95,7 +103,7 @@ namespace Matrix
 
 variable {n 𝕜 : Type*} [RCLike 𝕜] [Fintype n] [DecidableEq n]
 
-open scoped Matrix.Norms.L2Operator
+open scoped Matrix.Norms.L2Operator InnerProductSpace
 
 /-- The operator-norm unitarily invariant seminorm of `A.toEuclideanLin` equals the scoped `ℓ²`
 operator norm of `A`. -/
@@ -410,6 +418,20 @@ theorem l2_opNorm_sq_le_iff {m : Type*} [Fintype m] {A : Matrix m n 𝕜} {C : �
     simpa using h (WithLp.ofLp x)
   exact (Real.le_sqrt (norm_nonneg _) hC).1 hA
 
+/-- A Hermitian matrix whose quadratic form satisfies `|re ⟪A x, x⟫| ≤ C ‖x‖²` for every `x`,
+with `C ≥ 0`, has Euclidean operator norm at most `C`. -/
+theorem IsHermitian.l2_opNorm_le_of_forall_abs_re_inner_le {A : Matrix n n 𝕜}
+    (hA : A.IsHermitian) {C : ℝ} (hC : 0 ≤ C)
+    (h : ∀ x : EuclideanSpace 𝕜 n, |RCLike.re ⟪A.toEuclideanLin x, x⟫_𝕜| ≤ C * ‖x‖ ^ 2) :
+    ‖A‖ ≤ C := by
+  have hT : (LinearMap.toContinuousLinearMap A.toEuclideanLin :
+      EuclideanSpace 𝕜 n →ₗ[𝕜] EuclideanSpace 𝕜 n).IsSymmetric := by
+    rw [LinearMap.coe_toContinuousLinearMap]
+    exact isSymmetric_toEuclideanLin_iff.mpr hA
+  rw [l2_opNorm_def, LinearEquiv.trans_apply]
+  exact ContinuousLinearMap.norm_le_of_forall_norm_eq_one_abs_re_inner_map_self_le _ hT hC
+    fun x hx ↦ by simpa [hx] using h x
+
 /-- The squared Euclidean operator norm of a rectangular matrix is at most its squared Frobenius
 norm, the sum of its squared entry norms. -/
 theorem l2_opNorm_sq_le_sum_sum_norm_sq {m : Type*} [Fintype m] (A : Matrix m n 𝕜) :
@@ -573,6 +595,19 @@ theorem l2_opNorm_sq_le_iff_posSemidef {m : Type*} [Fintype m] {A : Matrix m n �
     push_cast
     ring
   rw [q, RCLike.ofReal_nonneg, sub_nonneg]
+
+/-- **Rational certificates for the `ℓ²` operator norm.** For a rational matrix `A` and a rational
+`c ≥ 0`, the `ℓ²` operator norm of `A`, as a real matrix, satisfies `‖A‖ ^ 2 ≤ c` if and only if
+the rational matrix `c • 1 - Aᵀ * A` is positive semidefinite. Combined with
+`Matrix.posSemidef_iff_exists_LDL`, a bound `‖A‖ ≤ √c` is thus certified exactly, over `ℚ`, by a
+factorization `c • 1 - Aᵀ * A = L * diagonal d * Lᵀ` with rational `L` and `d ≥ 0`, and every true
+bound of this form has such a certificate. The hypothesis `0 ≤ c` is needed when `n` is empty. -/
+theorem l2_opNorm_map_ratCast_sq_le_iff_posSemidef {m : Type*} [Fintype m] {A : Matrix m n ℚ}
+    {c : ℚ} (hc : 0 ≤ c) : ‖A.map ((↑) : ℚ → ℝ)‖ ^ 2 ≤ c ↔ (c • 1 - Aᵀ * A).PosSemidef := by
+  have h : (c • 1 - Aᵀ * A).map ((↑) : ℚ → ℝ) = (c : ℝ) • 1 - (A.map (↑))ᴴ * A.map (↑) := by
+    ext i j
+    simp [Matrix.mul_apply, Matrix.one_apply, apply_ite]
+  rw [l2_opNorm_sq_le_iff_posSemidef (Rat.cast_nonneg.2 hc), ← h, posSemidef_map_ratCast_iff]
 
 section OfReal
 

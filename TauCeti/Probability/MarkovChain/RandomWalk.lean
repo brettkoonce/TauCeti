@@ -152,6 +152,18 @@ theorem lintegral_multiplicativeWalk (μ : Measure α) [SFinite μ] (a : α)
     ∫⁻ b, f b ∂multiplicativeWalk μ a = ∫⁻ b, f (a * b) ∂μ := by
   rw [multiplicativeWalk_apply, MeasureTheory.lintegral_map hf (by fun_prop)]
 
+/-- The mean of a function after one step of the random walk from `a` is its mean at `a * b` over an
+increment `b` of law `μ`. -/
+@[to_additive integral_additiveWalk
+  /-- The mean of a function after one step of the random walk from `a` is its mean at `a + b` over
+  an increment `b` of law `μ`. -/]
+theorem integral_multiplicativeWalk {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (μ : Measure α) [SFinite μ] (a : α) {f : α → E}
+    (hf : AEStronglyMeasurable f (multiplicativeWalk μ a)) :
+    ∫ b, f b ∂multiplicativeWalk μ a = ∫ b, f (a * b) ∂μ := by
+  rw [multiplicativeWalk_apply] at hf ⊢
+  exact integral_map (by fun_prop) hf
+
 end Mul
 
 /-- Left translation commutes with the walk: translating the transition measure from `a` on the

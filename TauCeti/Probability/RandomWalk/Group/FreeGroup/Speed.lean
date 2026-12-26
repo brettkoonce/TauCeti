@@ -117,6 +117,13 @@ theorem lintegral_freeWalkStep (f : FreeGroup α → ℝ≥0∞) :
   rw [freeWalkStep_eq_smul_sum_dirac, lintegral_smul_measure, lintegral_finsetSum_measure]
   simp [lintegral_dirac]
 
+/-- The step law of the simple random walk is symmetric: it is invariant under inversion. -/
+instance isInvInvariant_freeWalkStep : (freeWalkStep α).IsInvInvariant where
+  inv_eq_self := by
+    rw [Measure.inv_def, freeWalkStep, ← mapₗ_apply_of_measurable measurable_inv, map_smul,
+      _root_.map_sum]
+    simp_rw [_root_.map_add, mapₗ_apply_of_measurable measurable_inv, map_dirac, inv_inv, add_comm]
+
 variable [DecidableEq α]
 
 omit [MeasurableSingletonClass (FreeGroup α)] in

@@ -7,6 +7,8 @@ module
 
 public import TauCeti.MeasureTheory.Group.Convolution.Subadditive
 import Mathlib.Analysis.Subadditive
+import Mathlib.MeasureTheory.Group.IntegralConvolution
+import TauCeti.MeasureTheory.Group.Convolution.Integrable
 
 /-!
 # The speed of a random walk
@@ -35,6 +37,8 @@ The subadditivity of the expected lengths comes from
   the greatest lower bound of `E ℓ(X_n) / n` over `n ≠ 0`.
 * `MeasureTheory.Measure.walkSpeed_nonneg`, `MeasureTheory.Measure.walkSpeed_le_integral`:
   `0 ≤ l(μ, ℓ) ≤ ∫ ℓ ∂μ`.
+* `MeasureTheory.Measure.abs_integral_le_walkSpeed`: the mean `∫ φ ∂μ` of an additive function `φ`
+  with `|φ| ≤ ℓ` is at most `l(μ, ℓ)` in absolute value.
 
 ## References
 
@@ -127,6 +131,32 @@ theorem tendsto_integral_div_walkSpeed [MeasurableMul₂ M] [IsZeroOrProbability
   refine le_antisymm ((le_walkSpeed_iff hℓ0).2 fun n hn ↦ hu.lim_le_div hbdd hn)
     (ge_of_tendsto hlim ?_)
   exact (eventually_ne_atTop 0).mono fun n hn ↦ walkSpeed_le_div hℓ0 hn
+
+/-- **Additive functions bound the speed from below.** Let `μ` be a probability measure (or the zero
+measure), `ℓ` a measurable, subadditive, `μ`-integrable length and `φ` a measurable function with
+`φ (x * y) = φ x + φ y` and `|φ| ≤ ℓ`. Then `|∫ φ ∂μ| ≤ l(μ, ℓ)`: along the walk the mean of `φ`
+grows by exactly `∫ φ ∂μ` at each step. -/
+theorem abs_integral_le_walkSpeed [MeasurableMul₂ M] [IsZeroOrProbabilityMeasure μ]
+    {φ : M → ℝ} (hℓm : Measurable ℓ) (hℓ : ∀ x y, ℓ (x * y) ≤ ℓ x + ℓ y) (hint : Integrable ℓ μ)
+    (hφm : Measurable φ) (hφ : ∀ x y, φ (x * y) = φ x + φ y) (hφℓ : ∀ x, |φ x| ≤ ℓ x) :
+    |∫ x, φ x ∂μ| ≤ μ.walkSpeed ℓ := by
+  have hℓ0 (x : M) : 0 ≤ ℓ x := (abs_nonneg _).trans (hφℓ x)
+  rcases eq_zero_or_isProbabilityMeasure μ with rfl | hμ
+  · simpa using walkSpeed_nonneg hℓ0
+  have hℓn := integrable_mconvolutionPower_of_le_add hℓm hℓ0 hℓ hint
+  have hφn (n : ℕ) : Integrable φ (μ.mconvolutionPower n) :=
+    (hℓn n).mono' hφm.aestronglyMeasurable (ae_of_all _ hφℓ)
+  have hφ1 : Integrable φ μ := by simpa using hφn 1
+  have hmean (n : ℕ) : ∫ x, φ x ∂μ.mconvolutionPower n = n * ∫ x, φ x ∂μ := by
+    induction n with
+    | zero => simpa [integral_dirac' _ _ hφm.stronglyMeasurable] using hφ 1 1
+    | succ n ih =>
+      have hs := hφn (n + 1)
+      rw [mconvolutionPower_succ] at hs ⊢
+      simp [integral_mconv hs, hφ, integral_add, hφ1, hφn n, ih, add_mul]
+  refine (le_walkSpeed_iff hℓ0).2 fun n hn ↦ ?_
+  rw [le_div_iff₀ (by positivity), mul_comm, ← Nat.abs_cast n, ← abs_mul, ← hmean]
+  exact abs_integral_le_integral_abs.trans (integral_mono (hφn n).abs (hℓn n) hφℓ)
 
 end Nonneg
 

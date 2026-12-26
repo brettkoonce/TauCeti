@@ -280,7 +280,7 @@ theorem sum_vertices_succ {M : Type*} [AddCommMonoid M] (m : ℕ) (g : Plane →
     ext x
     simp [mem_vertices_succ_iff_mem_or_exists_midpoint]
   rw [hset, Finset.sum_disjUnion, Finset.sum_map, ← Fintype.sum_prod_type']
-  rfl
+  simp only [Function.Embedding.coeFn_mk]
 
 /-! ### The rule extension and renormalisation -/
 
@@ -349,17 +349,11 @@ theorem ruleExtension_congr {m : ℕ} {f g : Plane → ℝ} (h : Set.EqOn f g (v
 /-- The rule has nonnegative weights: the rule extension of a nonnegative function is
 nonnegative. -/
 theorem ruleExtension_nonneg {m : ℕ} {f : Plane → ℝ} (hf : 0 ≤ f) : 0 ≤ ruleExtension m f := by
-  intro x
-  by_cases hx : ∃ (w : Fin m → Fin 3) (i : Fin 3), sierpinskiIFS.wordMap (List.ofFn w)
-      (midpoint ℝ (corner (i + 1)) (corner (i + 2))) = x
-  · obtain ⟨w, i, rfl⟩ := hx
-    rw [ruleExtension_wordMap_midpoint]
-    have h (j : Fin 3) := hf (sierpinskiIFS.wordMap (List.ofFn w) (corner j))
-    simp only [Pi.zero_apply] at h ⊢
-    have := h i; have := h (i + 1); have := h (i + 2)
-    positivity
-  · rw [ruleExtension_apply_of_forall_ne f fun w i h ↦ hx ⟨w, i, h⟩]
-    exact hf x
+  refine Function.extend_nonneg (fun p ↦ ?_) hf
+  have h (j : Fin 3) := hf (sierpinskiIFS.wordMap (List.ofFn p.1) (corner j))
+  simp only [Pi.zero_apply] at h ⊢
+  have := h p.2; have := h (p.2 + 1); have := h (p.2 + 2)
+  positivity
 
 /-- The weights of the rule sum to `1`: over the new points `F_w(qᵢ)` of level `m + 1`, the rule
 extension of `f` has the same sum as `f` over the corners of the cells of level `m`. -/

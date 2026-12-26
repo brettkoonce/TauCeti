@@ -340,7 +340,8 @@ private theorem two_nsmul_sum_wordMap_corner {M : Type*} [AddCommMonoid M] (m : 
         rw [(levelGraph m).sum_sum_ite_adj_eq_sum_edgeFinset fun x _ ↦ g x,
           ← map_edgeFinset_levelGraph, Finset.sum_map]
         refine Finset.sum_congr rfl fun e _ ↦ ?_
-        induction e using Sym2.ind with | _ x y => rfl
+        simp only [Function.Embedding.sym2Map_apply, Sym2.lift_map_apply,
+          Function.Embedding.coe_subtype]
     _ = _ := by
         rw [← Finset.sum_coe_sort (vertices m)]
         refine Finset.sum_congr rfl fun x _ ↦ ?_

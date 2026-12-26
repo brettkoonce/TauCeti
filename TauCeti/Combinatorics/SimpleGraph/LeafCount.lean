@@ -47,7 +47,8 @@ method*, Example 3.9 and Theorem 3.17).
   indicators;
 * `SimpleGraph.IsIsolated.leafNeighborCount_eq_zero`: no vertex is attached to an isolated vertex;
 * `SimpleGraph.isolatedCount_deleteIncidenceSet_sub`: the number of isolated vertices gained by
-  erasing the edges at `v`.
+  erasing the edges at `v`;
+* `SimpleGraph.sum_isolatedCount_deleteIncidenceSet_sub`: the sum of these gains over all `v`.
 -/
 
 public section
@@ -130,5 +131,16 @@ theorem sum_leafNeighborCount : ∑ v, G.leafNeighborCount v = G.leafCount := by
   simp only [leafNeighborCount, leafCount, card_filter]
   rw [sum_comm]
   exact sum_congr rfl fun u _ => h u
+
+/-- Summed over the vertex `v`, the numbers of isolated vertices gained by erasing the edges at `v`
+add up to `n + (Y - X)`, where `n` is the number of vertices, `X` that of isolated vertices and `Y`
+that of vertices of degree one. -/
+theorem sum_isolatedCount_deleteIncidenceSet_sub {R : Type*} [AddCommGroupWithOne R] :
+    ∑ v, (((G.deleteIncidenceSet v).isolatedCount : R) - G.isolatedCount) =
+      Fintype.card V + ((G.leafCount : R) - G.isolatedCount) := by
+  simp_rw [isolatedCount_deleteIncidenceSet_sub]
+  rw [sum_sub_distrib, sum_add_distrib, ← isolatedCount_eq_sum_indicator, ← Nat.cast_sum,
+    sum_leafNeighborCount, sum_const, card_univ, nsmul_one, add_comm (G.leafCount : R),
+    add_sub_assoc]
 
 end SimpleGraph

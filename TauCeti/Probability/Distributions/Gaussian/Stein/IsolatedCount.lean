@@ -15,6 +15,7 @@ import TauCeti.Probability.Combinatorics.BinomialRandomGraph.NeighborSet
 import TauCeti.Probability.Distributions.Gaussian.Stein.SizeBias
 import TauCeti.Probability.Distributions.Uniform.Finite.Basic
 import TauCeti.Probability.Independence.CondExp
+import TauCeti.Probability.Moments.Covariance.Sum
 
 /-!
 # Normal approximation of the number of isolated vertices of `G(n, p)`
@@ -100,28 +101,6 @@ private noncomputable abbrev count (z : SimpleGraph V × V) : ℝ := z.1.isolate
 private noncomputable abbrev erasedCount (z : SimpleGraph V × V) : ℝ :=
   (z.1.deleteIncidenceSet z.2).isolatedCount
 
-/-- Summed over the erased vertex, the numbers of isolated vertices gained by erasing the edges at a
-vertex add up to `n + (Y - X)`, where `X` is the number of isolated vertices and `Y` that of
-vertices of degree one. -/
-private theorem sum_isolatedCount_deleteIncidenceSet_sub (G : SimpleGraph V) :
-    ∑ v, (((G.deleteIncidenceSet v).isolatedCount : ℝ) - G.isolatedCount) =
-      Fintype.card V + ((G.leafCount : ℝ) - G.isolatedCount) := by
-  simp_rw [isolatedCount_deleteIncidenceSet_sub]
-  rw [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← isolatedCount_eq_sum_indicator,
-    ← Nat.cast_sum, sum_leafNeighborCount]
-  simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-  ring
-
-/-- The variance of `Y - X` is at most twice the sum of the variances. -/
-private theorem variance_leafCount_sub_isolatedCount_le :
-    Var[fun G : SimpleGraph V ↦ (G.leafCount : ℝ) - G.isolatedCount; G(V, p)] ≤
-      2 * (Var[fun G ↦ (G.leafCount : ℝ); G(V, p)] +
-        Var[fun G ↦ (G.isolatedCount : ℝ); G(V, p)]) := by
-  have h := variance_nonneg (fun G : SimpleGraph V ↦ (G.leafCount : ℝ) + G.isolatedCount) G(V, p)
-  rw [variance_fun_add .of_discrete .of_discrete] at h
-  rw [variance_fun_sub .of_discrete .of_discrete]
-  linarith
-
 section Coupling
 
 variable [Nonempty V] [MeasurableSpace V] [DiscreteMeasurableSpace V]
@@ -168,7 +147,8 @@ private theorem variance_condExp_erasedCount_sub_count_le :
       (Fintype.card V + ((G.leafCount : ℝ) - G.isolatedCount)),
     variance_const_mul, variance_const_add Measurable.of_discrete.aestronglyMeasurable]
   calc _ ≤ ((Fintype.card V : ℝ)⁻¹) ^ 2 * _ :=
-        mul_le_mul_of_nonneg_left (variance_leafCount_sub_isolatedCount_le p) (sq_nonneg _)
+        mul_le_mul_of_nonneg_left (variance_sub_le_two_mul_add .of_discrete .of_discrete)
+          (sq_nonneg _)
     _ = _ := by ring
 
 end Coupling

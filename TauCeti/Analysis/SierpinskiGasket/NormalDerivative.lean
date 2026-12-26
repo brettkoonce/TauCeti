@@ -205,6 +205,28 @@ namespace IsLaplacianOn
 
 variable {K : Set Plane} {u v φ ψ : Plane → ℝ}
 
+/-- **Decay of the level Laplacians.** If `v` has a Laplacian on an attractor `K` of the Sierpiński
+system, its level Laplacians at the vertices outside the corners are `O(3^(-m))`, uniformly in the
+vertex. -/
+private theorem exists_abs_levelNetwork_laplacian_mulVec_le (hK : sierpinskiIFS.IsAttractor K)
+    (hv : IsLaplacianOn K v φ) :
+    ∃ (C : ℝ) (M : ℕ), ∀ m ≥ M, ∀ x : ↥(vertices m), (x : Plane) ∉ vertices 0 →
+      |((levelNetwork m).laplacian *ᵥ fun y ↦ v y) x| ≤ C * (3 ^ m)⁻¹ := by
+  obtain ⟨C, hC⟩ := hK.isCompact.exists_bound_of_continuousOn hv.continuousOn_laplacian
+  obtain ⟨M, hM⟩ := (isLaplacianOn_def.1 hv).2.2 1 one_pos
+  refine ⟨C + 1, M, fun m hm x hx ↦ ?_⟩
+  have h₁ := hM m hm x hx
+  have h₂ := hC x (vertexSet_subset_of_isAttractor hK (vertices_subset_vertexSet _ x.property))
+  rw [Real.norm_eq_abs] at h₂
+  set l := ((levelNetwork m).laplacian *ᵥ fun y ↦ v y) x
+  have h₃ : 3 / 2 * 3 ^ m * |l| ≤ C + 1 := by
+    have h := abs_sub_abs_le_abs_sub (-(3 / 2 * 3 ^ m) * l) (φ x)
+    rw [abs_mul, abs_neg, abs_of_pos (by positivity)] at h
+    linarith
+  rw [← div_eq_mul_inv, le_div_iff₀ (by positivity)]
+  have h₄ : 0 ≤ |l| * 3 ^ m := by positivity
+  linarith
+
 /-- **Existence of normal derivatives.** If `v` has a Laplacian on an attractor `K` of the
 Sierpiński system, its level Laplacians at each corner converge to its normal derivative there
 (Kigami, Lemma 6.4). -/
@@ -212,32 +234,15 @@ theorem tendsto_normalDerivative (hK : sierpinskiIFS.IsAttractor K) (hv : IsLapl
     (i : Fin 3) :
     Tendsto (fun m ↦ ((levelNetwork m).laplacian *ᵥ fun y ↦ v y) (cornerVertex m i)) atTop
       (𝓝 (normalDerivative v i)) := by
-  obtain ⟨C, hC⟩ := hK.isCompact.exists_bound_of_continuousOn hv.continuousOn_laplacian
-  obtain ⟨M, hM⟩ := (isLaplacianOn_def.1 hv).2.2 1 one_pos
-  -- From level `M` on, the level Laplacians at the non-corner vertices are `O(3^(-m))`.
-  have hbound (n : ℕ) (x : ↥(vertices (n + M + 1))) (hx : (x : Plane) ∉ vertices 0) :
-      |((levelNetwork (n + M + 1)).laplacian *ᵥ fun y ↦ v y) x| ≤ (C + 1) * (1 / 3) ^ n := by
-    have hxK := vertexSet_subset_of_isAttractor hK (vertices_subset_vertexSet _ x.property)
-    have h₁ := hM (n + M + 1) (by lia) x hx
-    have h₂ := hC x hxK
-    set l := ((levelNetwork (n + M + 1)).laplacian *ᵥ fun y ↦ v y) x
-    have h₃ : 3 / 2 * 3 ^ (n + M + 1) * |l| ≤ C + 1 := by
-      rw [Real.norm_eq_abs] at h₂
-      have h : |-(3 / 2 * 3 ^ (n + M + 1)) * l| = 3 / 2 * 3 ^ (n + M + 1) * |l| := by
-        rw [abs_mul, abs_neg, abs_of_pos (by positivity)]
-      rw [← h]
-      calc _ = |(-(3 / 2 * 3 ^ (n + M + 1)) * l - φ x) + φ x| := by rw [sub_add_cancel]
-        _ ≤ 1 + C := (abs_add_le _ _).trans (add_le_add h₁ h₂)
-        _ = C + 1 := add_comm _ _
-    rw [one_div, inv_pow, ← div_eq_mul_inv, le_div_iff₀ (by positivity), mul_comm]
-    refine (mul_le_mul_of_nonneg_right ?_ (abs_nonneg l)).trans h₃
-    have h₄ : (3 : ℝ) ^ n ≤ 3 ^ (n + M + 1) := pow_le_pow_right₀ (by norm_num) (by lia)
-    linarith [pow_pos (zero_lt_three' ℝ) (n + M + 1)]
+  obtain ⟨C, M, hbound⟩ := hv.exists_abs_levelNetwork_laplacian_mulVec_le hK
   have hcauchy : CauchySeq fun n ↦
       ((levelNetwork (n + M)).laplacian *ᵥ fun y ↦ v y) (cornerVertex (n + M) i) := by
-    refine cauchySeq_of_le_geometric (1 / 3) (C + 1) (by norm_num) fun n ↦ ?_
+    refine cauchySeq_of_le_geometric (1 / 3) (C * (3 ^ (M + 1))⁻¹) (by norm_num) fun n ↦ ?_
     rw [Real.dist_eq, show n + 1 + M = n + M + 1 by lia]
-    exact abs_levelNetwork_laplacian_mulVec_cornerVertex_sub_succ_le (hbound n) i
+    refine (abs_levelNetwork_laplacian_mulVec_cornerVertex_sub_succ_le
+      (hbound (n + M + 1) (by lia)) i).trans_eq ?_
+    rw [add_assoc, pow_add, mul_inv, one_div, inv_pow]
+    ring
   obtain ⟨d, hd⟩ := cauchySeq_tendsto_of_complete hcauchy
   have hd' := (tendsto_add_atTop_iff_nat (f := fun m ↦
     ((levelNetwork m).laplacian *ᵥ fun y ↦ v y) (cornerVertex m i)) M).1 hd
@@ -259,6 +264,19 @@ theorem normalDerivative_const_smul (hK : sierpinskiIFS.IsAttractor K) (hv : IsL
   refine normalDerivative_eq_of_tendsto (((hv.tendsto_normalDerivative hK i).const_smul
     c).congr fun m ↦ ?_)
   simp only [← energyForm_single_corner_left, map_smul]
+
+/-- The normal derivatives of `-v` are the negatives of those of `v`, for `v` with a Laplacian on
+the gasket. -/
+theorem normalDerivative_neg (hK : sierpinskiIFS.IsAttractor K) (hv : IsLaplacianOn K v φ) :
+    normalDerivative (-v) = -normalDerivative v := by
+  simpa using hv.normalDerivative_const_smul hK (-1)
+
+/-- Normal derivatives are compatible with subtraction on functions with a Laplacian on the
+gasket. -/
+theorem normalDerivative_sub (hK : sierpinskiIFS.IsAttractor K) (hu : IsLaplacianOn K u ψ)
+    (hv : IsLaplacianOn K v φ) :
+    normalDerivative (u - v) = normalDerivative u - normalDerivative v := by
+  rw [sub_eq_add_neg, hu.normalDerivative_add hK hv.neg, hv.normalDerivative_neg hK, sub_eq_add_neg]
 
 end IsLaplacianOn
 

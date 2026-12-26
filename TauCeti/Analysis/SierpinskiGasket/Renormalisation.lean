@@ -321,6 +321,19 @@ theorem ruleExtension_wordMap_midpoint {m : ℕ} (f : Plane → ℝ) (w : Fin m 
       1 / 5 * f (sierpinskiIFS.wordMap (List.ofFn w) (corner i)) :=
   (wordMap_midpoint_injective m).extend_apply _ f (w, i)
 
+/-- The rule extension follows the `(2/5, 2/5, 1/5)` rule from level `m` to level `m + 1`: its value
+at the image `F_w(qᵢ)` of the midpoint of the side opposite the corner `pᵢ` is `2/5` of the sum of
+its own values at the images of the two ends of that side plus `1/5` of its value at `F_w(pᵢ)`. -/
+theorem ruleExtension_wordMap_midpoint_eq_ruleExtension {m : ℕ} (f : Plane → ℝ)
+    (w : Fin m → Fin 3) (i : Fin 3) :
+    ruleExtension m f
+        (sierpinskiIFS.wordMap (List.ofFn w) (midpoint ℝ (corner (i + 1)) (corner (i + 2)))) =
+      2 / 5 * (ruleExtension m f (sierpinskiIFS.wordMap (List.ofFn w) (corner (i + 1))) +
+        ruleExtension m f (sierpinskiIFS.wordMap (List.ofFn w) (corner (i + 2)))) +
+      1 / 5 * ruleExtension m f (sierpinskiIFS.wordMap (List.ofFn w) (corner i)) := by
+  have hc (j : Fin 3) := eqOn_ruleExtension m f (mem_vertices.2 ⟨w, j, rfl⟩)
+  rw [ruleExtension_wordMap_midpoint, hc, hc, hc]
+
 /-- On the vertices of level `m + 1`, the rule extension of `f` depends only on the values of `f`
 on the vertices of level `m`. -/
 theorem ruleExtension_congr {m : ℕ} {f g : Plane → ℝ} (h : Set.EqOn f g (vertices m)) :
@@ -363,11 +376,7 @@ theorem sum_ruleExtension_wordMap_midpoint (m : ℕ) (f : Plane → ℝ) :
 @[simp]
 theorem energy_succ_ruleExtension (m : ℕ) (f : Plane → ℝ) :
     energy (m + 1) (ruleExtension m f) = energy m f := by
-  have hc (w : Fin m → Fin 3) (j : Fin 3) :
-      ruleExtension m f (sierpinskiIFS.wordMap (List.ofFn w) (corner j)) =
-        f (sierpinskiIFS.wordMap (List.ofFn w) (corner j)) :=
-    eqOn_ruleExtension m f (mem_vertices.2 ⟨w, j, rfl⟩)
-  rw [(energy_succ_eq_iff m _).2 fun w i ↦ by rw [ruleExtension_wordMap_midpoint, hc, hc, hc]]
+  rw [(energy_succ_eq_iff m _).2 (ruleExtension_wordMap_midpoint_eq_ruleExtension f)]
   exact energy_congr (eqOn_ruleExtension m f)
 
 /-- **The `(2/5, 2/5, 1/5)` rule via the rule extension.** `E_(m+1)(g) = E_m(g)` exactly when `g`

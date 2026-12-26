@@ -302,11 +302,13 @@ end Rule
 level-`m` form against `u`. -/
 theorem energyForm_succ_ruleExtension_left (m : ℕ) (u v : Plane → ℝ) :
     energyForm (m + 1) (ruleExtension m u) v = energyForm m u v := by
-  have hc (w : Fin m → Fin 3) (j : Fin 3) :
-      ruleExtension m u (sierpinskiIFS.wordMap (List.ofFn w) (corner j)) =
-        u (sierpinskiIFS.wordMap (List.ofFn w) (corner j)) :=
-    eqOn_ruleExtension m u (mem_vertices.2 ⟨w, j, rfl⟩)
-  rw [energyForm_succ_of_rule_left fun w i ↦ by rw [ruleExtension_wordMap_midpoint, hc, hc, hc]]
+  rw [energyForm_succ_of_rule_left (ruleExtension_wordMap_midpoint_eq_ruleExtension u)]
   exact energyForm_congr (eqOn_ruleExtension m u) fun _ _ ↦ rfl
+
+/-- The level form of level `m + 1` of `u` against the rule extension of `v` from level `m` is the
+level-`m` form of `u` against `v`. -/
+theorem energyForm_succ_ruleExtension_right (m : ℕ) (u v : Plane → ℝ) :
+    energyForm (m + 1) u (ruleExtension m v) = energyForm m u v := by
+  rw [energyForm_comm, energyForm_succ_ruleExtension_left, energyForm_comm]
 
 end TauCeti.SierpinskiGasket

@@ -9,6 +9,7 @@ public import TauCeti.Analysis.SierpinskiGasket.CellSeparation
 public import TauCeti.Analysis.SierpinskiGasket.LevelGraph
 import Mathlib.Combinatorics.SimpleGraph.DegreeSum
 import TauCeti.Analysis.SierpinskiGasket.EdgeDecomposition
+import TauCeti.Combinatorics.SimpleGraph.Dart.Basic
 
 /-!
 # Neighbours in the level graphs of the Sierpiński gasket
@@ -330,35 +331,21 @@ private theorem two_nsmul_sum_wordMap_corner {M : Type*} [AddCommMonoid M] (m : 
       ∑ x ∈ vertices m, (neighbors m x).card • g x := by
   classical
   have hshift (h : Fin 3 → M) : ∑ i, h (i + 1) = ∑ i, h i := Equiv.sum_comp (Equiv.addRight 1) h
-  have hcard (x : ↥(vertices m)) :
-      (neighbors m x).card • g x = ∑ e ∈ edges m with x.val ∈ e, g x := by
-    rw [← sum_neighbors_eq_sum_edges x fun _ ↦ g x, ← map_neighborFinset_levelGraph,
-      Finset.card_map, ← Finset.sum_const]
-    exact Finset.sum_congr (by ext; simp) fun _ _ ↦ rfl
-  have hends : ∀ e ∈ edges m, ∑ x ∈ vertices m with x ∈ e, g x =
-      Sym2.lift ⟨fun x y ↦ g x + g y, fun _ _ ↦ add_comm _ _⟩ e := by
-    intro e he
-    induction e using Sym2.ind with
-    | _ x y =>
-      have hxy : x ≠ y := fun h ↦ not_isDiag_of_mem_edges he (Sym2.mk_isDiag_iff.2 h)
-      have hset : {z ∈ vertices m | z ∈ s(x, y)} = {x, y} := by
-        ext z
-        simp only [Finset.mem_filter, Sym2.mem_iff, Finset.mem_insert, Finset.mem_singleton,
-          and_iff_right_iff_imp]
-        exact fun h ↦ mem_vertices_of_mem_edges he (Sym2.mem_iff.2 h)
-      rw [hset, Finset.sum_pair hxy, Sym2.lift_mk]
   calc _ = ∑ e ∈ edges m, Sym2.lift ⟨fun x y ↦ g x + g y, fun _ _ ↦ add_comm _ _⟩ e := by
         simp only [sum_edges_eq_sum_wordMap, Sym2.lift_mk, Finset.sum_add_distrib, two_nsmul]
         congr 1
         exact Finset.sum_congr rfl fun w _ ↦
           (hshift fun i ↦ g (sierpinskiIFS.wordMap (List.ofFn w) (corner i))).symm
-    _ = ∑ e ∈ edges m, ∑ x ∈ vertices m with x ∈ e, g x :=
-        Finset.sum_congr rfl fun e he ↦ (hends e he).symm
-    _ = ∑ x ∈ vertices m, ∑ e ∈ edges m with x ∈ e, g x :=
-        Finset.sum_comm' fun e x ↦ by simp only [Finset.mem_filter]; tauto
+    _ = ∑ x : ↥(vertices m), ∑ y, if (levelGraph m).Adj x y then g x else 0 := by
+        rw [(levelGraph m).sum_sum_ite_adj_eq_sum_edgeFinset fun x _ ↦ g x,
+          ← map_edgeFinset_levelGraph, Finset.sum_map]
+        refine Finset.sum_congr rfl fun e _ ↦ ?_
+        induction e using Sym2.ind with | _ x y => rfl
     _ = _ := by
-        rw [← Finset.sum_coe_sort, ← Finset.sum_coe_sort (vertices m)]
-        exact Finset.sum_congr rfl fun x _ ↦ (hcard x).symm
+        rw [← Finset.sum_coe_sort (vertices m)]
+        refine Finset.sum_congr rfl fun x _ ↦ ?_
+        rw [← Finset.sum_filter, Finset.sum_const, ← SimpleGraph.neighborFinset_eq_filter,
+          SimpleGraph.card_neighborFinset_eq_degree, degree_levelGraph]
 
 open Classical in
 /-- A vertex has twice as many neighbours as there are cells with a corner at it. -/

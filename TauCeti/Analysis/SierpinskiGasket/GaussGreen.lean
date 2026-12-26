@@ -22,7 +22,7 @@ weights `1/3`, which gives each cell of level `m` mass `3^(-m)`. If `Δv = φ` o
 (`IsLaplacianOn.tendsto_energyForm`). Indeed `E_m(u, v) = ∑_x u(x) (L_m v)(x)` over the vertices of
 level `m`. The three corners contribute the normal derivatives. At the other vertices the Laplacian
 `L_m v` is close to `-(2/3) 3^(-m) φ`, so they contribute a quadrature sum for `-∫ u φ dμ`
-(`tendsto_smul_sum_vertices`).
+(`tendsto_smul_sum_vertices_sdiff`).
 
 Since the level forms are symmetric, exchanging `u` and `v` gives the Gauss–Green formula
 `∫ (u Δv - v Δu) dμ = ∑ᵢ (u ∂ₙv - v ∂ₙu)(pᵢ)`
@@ -97,7 +97,7 @@ private theorem tendsto_sum_vertices_sdiff {μ : Measure Plane} [IsProbabilityMe
       (𝓝 (-∫ x in K, u x * φ x ∂μ)) := by
   obtain ⟨C, hC⟩ := hK.isCompact.exists_bound_of_continuousOn hu
   have hC₀ : 0 ≤ C := (norm_nonneg _).trans (hC _ (corner_mem_of_isAttractor hK 0))
-  have hmain := (tendsto_smul_sum_vertices hK hμ (hu.mul hv.continuousOn_laplacian)).neg
+  have hmain := (tendsto_smul_sum_vertices_sdiff hK hμ (hu.mul hv.continuousOn_laplacian)).neg
   -- It remains to compare the level Laplacians with the values of `φ`.
   refine hmain.congr_dist (Metric.tendsto_atTop.2 fun ε hε ↦ ?_)
   obtain ⟨δ, hδ, hCδ⟩ : ∃ δ > 0, C * δ < ε := exists_pos_mul_lt hε C

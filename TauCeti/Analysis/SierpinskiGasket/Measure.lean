@@ -29,7 +29,7 @@ level `m` has mass `3^(-m)` (`measure_wordMap_image_eq_inv_three_pow`), and inte
 `μ` split over the cells of level `m` (`integral_eq_inv_three_pow_smul_sum`). Dividing the mass of
 each cell equally between its corners gives a quadrature formula: for a function continuous on `K`,
 the sums of its values at the non-corner vertices of level `m`, times `(2/3) 3^(-m)`, converge to
-its integral (`tendsto_smul_sum_vertices`).
+its integral (`tendsto_smul_sum_vertices_sdiff`).
 
 ## References
 
@@ -100,7 +100,7 @@ open Classical in
 of level `m` outside the corners converge to the integral of `g` over `K`. The factor `(2/3) 3^(-m)`
 is the share of a non-corner vertex: it is a corner of two cells, each of mass `3^(-m)` divided
 equally between its three corners. -/
-theorem tendsto_smul_sum_vertices {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+theorem tendsto_smul_sum_vertices_sdiff {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] (hK : sierpinskiIFS.IsAttractor K)
     (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) {g : Plane → E}
     (hg : ContinuousOn g K) :

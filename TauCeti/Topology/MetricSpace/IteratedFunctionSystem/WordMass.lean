@@ -158,12 +158,6 @@ theorem integral_eq_sum {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   exact integral_sum_smul_map (fun w ↦ (F.lipschitzWith_wordMap _).continuous.aemeasurable)
     (by rwa [hμ.sum_smul_map_wordMap_eq n])
 
-/-- For a self-similar probability measure, the products of the letter weights of the words of
-length `n` sum to `1`. -/
-theorem sum_prod_toReal_eq_one [IsProbabilityMeasure μ] (hμ : F.IsSelfSimilarMeasure p μ)
-    (n : ℕ) : ∑ w : Fin n → ι, (∏ k, p (w k)).toReal = 1 := by
-  simpa using (hμ.integral_eq_sum n (integrable_const (1 : ℝ))).symm
-
 end IsSelfSimilarMeasure
 
 /-- **Integrals against a self-similar measure as limits of sums over words.** Let `K` be an
@@ -218,7 +212,7 @@ theorem IsAttractor.tendsto_sum_smul_wordMap {E : Type*} [NormedAddCommGroup E]
           rw [norm_smul, Real.norm_of_nonneg ENNReal.toReal_nonneg]
           gcongr
           exact hcell w
-    _ = ε / 2 := by rw [← Finset.sum_mul, hμ.sum_prod_toReal_eq_one, one_mul]
+    _ = ε / 2 := by simpa using (hμ.integral_eq_sum n (integrable_const (ε / 2))).symm
     _ < ε := half_lt_self hε
 
 /-! ### Overlaps of measure zero -/

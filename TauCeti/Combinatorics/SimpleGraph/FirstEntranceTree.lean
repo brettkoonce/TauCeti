@@ -24,12 +24,20 @@ vertex `u ≠ ω 0` to `ω (τ_u - 1)`, with the directions forgotten. If moreov
 path is along an edge of a graph `G`, the first-entrance tree is a spanning tree of `G`. The
 first-entrance tree is a measurable function of the path, for the product σ-algebra on `ℕ → V`.
 
+The first-entrance tree also arises by moving the root of a tree. Start from any spanning tree `T`,
+and move its root back along the path from time `n` to time `0`, one `SimpleGraph.treeStep` at a
+time (`TauCeti.treeStepBack`). The step from `ω (k + 1)` to `ω k` makes `ω k` the parent of
+`ω (k + 1)`, and the steps after it change this parent only if the path visits `ω (k + 1)` before
+time `k + 1`. So if the path has visited every vertex by time `n`, the result is the first-entrance
+tree of the path, whatever `T` was.
+
 For the random walk of a connected electrical network, the Aldous–Broder theorem says that the
 first-entrance tree has the law of the weighted uniform spanning tree.
 
 ## Main definitions
 
 * `TauCeti.firstEntranceTree`: the first-entrance tree of a path.
+* `TauCeti.treeStepBack`: the edge set obtained by moving the root of a tree back along a path.
 
 ## Main results
 
@@ -43,8 +51,12 @@ first-entrance tree has the law of the weighted uniform spanning tree.
   tree.
 * `TauCeti.firstEntranceTree_mem_spanningTrees`: the first-entrance tree of a path visiting every
   vertex and moving along the edges of `G` is a spanning tree of `G`.
-* `TauCeti.measurable_firstEntranceTree`: the first-entrance tree is a measurable function of the
-  path.
+* `TauCeti.treeStepBack_mem_spanningTrees`: moving the root back along the edges of `G` takes
+  spanning trees of `G` to spanning trees of `G`.
+* `TauCeti.treeStepBack_eq_firstEntranceTree`: moving the root of any spanning tree back along a
+  path that has visited every vertex gives the first-entrance tree of the path.
+* `TauCeti.measurable_firstEntranceTree`, `TauCeti.measurable_treeStepBack`: these edge sets are
+  measurable functions of the path.
 
 ## References
 
@@ -194,6 +206,89 @@ theorem firstEntranceTree_mem_spanningTrees {G : SimpleGraph V} [Fintype G.edgeS
 
 end Covering
 
+section TreeStepBack
+
+omit [Fintype V]
+
+/-- The edge set obtained from `T` by moving its root back along the path `ω` from time `n` to
+time `0`: through `ω n, ω (n - 1), …, ω 0`, one `SimpleGraph.treeStep` at a time. -/
+noncomputable def treeStepBack (T : Finset (Sym2 V)) : ℕ → (ℕ → V) → Finset (Sym2 V)
+  | 0, _ => T
+  | n + 1, ω => treeStep (treeStepBack T n fun k => ω (k + 1)) (ω 1) (ω 0)
+
+/-- Moving the root back from time `0` changes nothing. -/
+@[simp]
+theorem treeStepBack_zero (T : Finset (Sym2 V)) (ω : ℕ → V) : treeStepBack T 0 ω = T := by
+  rw [treeStepBack]
+
+/-- To move the root back from time `n + 1`, move it back to time `1`, that is, along the path seen
+from time `1`, and then from `ω 1` to `ω 0`. -/
+theorem treeStepBack_succ (T : Finset (Sym2 V)) (n : ℕ) (ω : ℕ → V) :
+    treeStepBack T (n + 1) ω =
+      treeStep (treeStepBack T n fun k => ω (k + 1)) (ω 1) (ω 0) := by
+  rw [treeStepBack]
+
+/-- Moving the root of a spanning tree of `G` back along a path whose moves are along edges of `G`
+gives a spanning tree of `G`. -/
+theorem treeStepBack_mem_spanningTrees {G : SimpleGraph V} [Fintype G.edgeSet]
+    {T : Finset (Sym2 V)} (hT : T ∈ G.spanningTrees) {n : ℕ} {ω : ℕ → V}
+    (hstep : ∀ k < n, ω k ≠ ω (k + 1) → G.Adj (ω k) (ω (k + 1))) :
+    treeStepBack T n ω ∈ G.spanningTrees := by
+  induction n generalizing ω with
+  | zero => rwa [treeStepBack_zero]
+  | succ n ih =>
+    have h := ih (ω := fun k => ω (k + 1)) fun k hk => hstep (k + 1) (by omega)
+    rw [treeStepBack_succ]
+    by_cases h01 : ω 0 = ω 1
+    · rwa [h01, treeStep_self]
+    · exact treeStep_mem_spanningTrees h (hstep 0 n.succ_pos h01).symm
+
+end TreeStepBack
+
+/-- Oriented towards `ω 0`, the tree obtained from a spanning tree by moving its root back from time
+`n` along `ω` sends every vertex that `ω` first visits at a time `k + 1 ≤ n` to `ω k`. -/
+private theorem exists_isArborescence_treeStepBack {T : Finset (Sym2 V)}
+    (hT : T ∈ (⊤ : SimpleGraph V).spanningTrees) (n : ℕ) (ω : ℕ → V) :
+    ∃ p, IsArborescence (ω 0) p ∧
+      (univ.erase (ω 0)).image (fun v => s(v, p v)) = treeStepBack T n ω ∧
+      ∀ k < n, (∀ j ≤ k, ω j ≠ ω (k + 1)) → p (ω (k + 1)) = ω k := by
+  induction n generalizing ω with
+  | zero =>
+    obtain ⟨p, ⟨hp, -⟩, hpT⟩ := ((⊤ : SimpleGraph V).bijOn_image_spanningTrees (ω 0)).surjOn hT
+    exact ⟨p, hp, by simpa using hpT, by simp⟩
+  | succ n ih =>
+    obtain ⟨p, hp, hpT, hpω⟩ := ih fun k => ω (k + 1)
+    refine ⟨_, hp.update_update (ω 0), ?_, fun k hk hnew => ?_⟩
+    · rw [treeStepBack_succ, ← hpT]
+      exact (hp.treeStep_image (ω 0)).symm
+    · have h0 : ω (k + 1) ≠ ω 0 := (hnew 0 k.zero_le).symm
+      cases k with
+      | zero => simp [h0]
+      | succ k =>
+        -- The vertex is also new for the path seen from time `1`, where it keeps its parent.
+        have h1 : ω (k + 1 + 1) ≠ ω 1 := (hnew 1 (by omega)).symm
+        simpa [h0, h1] using hpω k (by omega) fun j hj => hnew (j + 1) (by omega)
+
+/-- **Moving the root back along a covering path gives the first-entrance tree.** If the path `ω`
+has visited every vertex by time `n`, then moving the root of any spanning tree `T` back from time
+`n` along `ω` gives the first-entrance tree of `ω`: nothing is left of the tree `T`. -/
+theorem treeStepBack_eq_firstEntranceTree {G : SimpleGraph V} [Fintype G.edgeSet]
+    {T : Finset (Sym2 V)} (hT : T ∈ G.spanningTrees) {n : ℕ} {ω : ℕ → V}
+    (hcover : ∀ u, ∃ k ≤ n, ω k = u) : treeStepBack T n ω = firstEntranceTree ω := by
+  replace hT : T ∈ (⊤ : SimpleGraph V).spanningTrees := spanningTrees_mono le_top hT
+  obtain ⟨p, -, hpT, hpω⟩ := exists_isArborescence_treeStepBack hT n ω
+  have h₁ := treeStepBack_mem_spanningTrees hT (n := n) (ω := ω) fun _ _ h => h
+  have h₂ : firstEntranceTree ω ∈ (⊤ : SimpleGraph V).spanningTrees :=
+    firstEntranceTree_mem_spanningTrees (fun u => (hcover u).imp fun _ h => h.2) fun _ h => h
+  -- Both are spanning trees, so it is enough to compare them in one direction.
+  refine (eq_of_subset_of_card_le (fun e he => ?_) ?_).symm
+  · obtain ⟨k, hnew, rfl⟩ := mem_firstEntranceTree.1 he
+    rw [← hpT, ← hpω k (lt_of_forall_ne hcover hnew) hnew]
+    exact mem_image_of_mem _ (mem_erase.2 ⟨(hnew 0 k.zero_le).symm, mem_univ _⟩)
+  · have := card_add_one_of_mem_spanningTrees h₁
+    have := card_add_one_of_mem_spanningTrees h₂
+    omega
+
 section Measurability
 
 open MeasureTheory
@@ -212,6 +307,21 @@ theorem measurable_firstEntranceTree :
     (Measurable.forall fun k => measurable_const.imp
       ((measurable_of_countable fun q : V × V => q.1 ≠ q.2).comp (hpair k (n + 1))))
     ((measurable_of_countable fun q : V × V => s(q.1, q.2) = e).comp (hpair (n + 1) n))
+
+omit [Fintype V] in
+/-- **Measurability.** Moving the root of a fixed edge set back along a path from a fixed time is a
+measurable function of the path, for the product σ-algebra on `ℕ → V`. -/
+@[fun_prop]
+theorem measurable_treeStepBack [Countable V] (T : Finset (Sym2 V)) (n : ℕ) :
+    Measurable (treeStepBack T n) := by
+  induction n with
+  | zero => simp only [funext (treeStepBack_zero T), measurable_const]
+  | succ n ih =>
+    simp only [funext (treeStepBack_succ T n)]
+    have hpair : Measurable fun ω : ℕ → V =>
+        ((treeStepBack T n fun k => ω (k + 1)), ω 1, ω 0) := by fun_prop
+    exact (measurable_of_countable fun q : Finset (Sym2 V) × V × V =>
+      treeStep q.1 q.2.1 q.2.2).comp hpair
 
 end Measurability
 

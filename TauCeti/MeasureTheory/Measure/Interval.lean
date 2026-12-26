@@ -12,6 +12,7 @@ public import Mathlib.MeasureTheory.Measure.Real
 public import Mathlib.MeasureTheory.Measure.Typeclasses.NullSingletonClass
 public import Mathlib.MeasureTheory.Group.Measure
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Algebra.Order.Interval.Set.SuccPred
 import Mathlib.Topology.Order.LeftRight
 import Mathlib.Topology.Order.AtTopBotIxx
 
@@ -477,11 +478,8 @@ theorem measureReal_Iio_add_one (μ : Measure ℕ) [IsFiniteMeasure μ] (k : ℕ
 /-- For a measure on `ℕ`, the upper half-line `{n ≥ k}` splits off its first point. -/
 theorem measure_Ici_eq_measure_singleton_add (μ : Measure ℕ) (k : ℕ) :
     μ (Ici k) = μ {k} + μ (Ici (k + 1)) := by
-  rw [← measure_union (disjoint_singleton_left.2 (by simp)) measurableSet_Ici]
-  congr 1
-  ext n
-  simp only [mem_Ici, mem_union, mem_singleton_iff]
-  omega
+  rw [← measure_union (disjoint_singleton_left.2 (by simp)) measurableSet_Ici,
+    Ici_add_one_eq_Ioi, singleton_union, insert_Ioi]
 
 end Measure
 

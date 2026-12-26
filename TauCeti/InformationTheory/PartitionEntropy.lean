@@ -9,6 +9,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.MeasureTheory.Group.Action
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Topology.Algebra.InfiniteSum.ENNReal
+import Mathlib.MeasureTheory.Function.FactorsThrough
 import Mathlib.MeasureTheory.Measure.Real
 import Mathlib.MeasureTheory.Measure.Typeclasses.Probability
 import TauCeti.Analysis.SpecialFunctions.Log.MulLog
@@ -272,11 +273,11 @@ theorem countablePartitionEntropy_le_of_measurableSet_comap [Countable κ] [mκ 
     countablePartitionEntropy μ a ≤ countablePartitionEntropy μ b := by
   cases isEmpty_or_nonempty X
   · simp [countablePartitionEntropy_def, Set.eq_empty_of_isEmpty]
-  -- An atom of `a` is a union of fibres of `b`, so `a` is a function of `b`.
-  have hab : a.FactorsThrough b := fun x y hxy ↦ by
-    obtain ⟨t, -, ht⟩ := ha (a y)
-    have hy : y ∈ b ⁻¹' t := ht ▸ rfl
-    exact (ht ▸ (show b x ∈ t from hxy ▸ hy) : x ∈ a ⁻¹' {a y})
+  -- For the largest σ-algebra on `ι` making `a` measurable with respect to that of `b`, points are
+  -- measurable, so `a` is a function of `b`.
+  let : MeasurableSpace ι := (mκ.comap b).map a
+  have : MeasurableSingletonClass ι := ⟨ha⟩
+  have hab : a.FactorsThrough b := Measurable.factorsThrough fun _ hs ↦ hs
   have := Nonempty.map a ‹_›
   obtain ⟨f, rfl⟩ := (Function.factorsThrough_iff a).1 hab
   exact countablePartitionEntropy_comp_le b f
@@ -480,14 +481,12 @@ theorem countablePartitionEntropy_pi_le_sum [IsZeroOrProbabilityMeasure μ] {T :
       rw [Finset.sum_insert hts]
       refine le_trans (le_of_eq_of_le (congrArg _ ?_)
         (countablePartitionEntropy_comp_le (fun x ↦ (a t x, fun u : s ↦ a u x))
-          fun p (u : (insert t s : Finset T)) ↦ if h : t = u then h ▸ p.1 else
-            p.2 ⟨u, Finset.mem_of_mem_insert_of_ne u.property (Ne.symm h)⟩))
+          fun p (u : (insert t s : Finset T)) ↦
+            Finset.prodPiInsert α (p.1, fun i hi ↦ p.2 ⟨i, hi⟩) u u.property))
         ((countablePartitionEntropy_pair_le_add (ha t) (by fun_prop)).trans (by gcongr))
-      funext x ⟨u, hu⟩
-      by_cases h : t = u
-      · subst h
-        simp
-      · simp [h]
+      funext x u
+      exact (congrFun₂ ((Finset.insertPiProdEquiv α hts).symm_apply_apply fun i _ ↦ a i x)
+        u u.property).symm
   exact (countablePartitionEntropy_comp_le (fun x (t : (Finset.univ : Finset T)) ↦ a t x)
     fun u t ↦ u ⟨t, Finset.mem_univ t⟩).trans (key Finset.univ)
 

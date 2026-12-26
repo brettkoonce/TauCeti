@@ -30,6 +30,8 @@ containing `v` and closed under adjacency bounds it from above.
 * `SimpleGraph.card_le_componentSize`, `SimpleGraph.componentSize_le_card`: a bound below by a set
   of reachable vertices, when the component is finite; a bound above by a finite set closed under
   adjacency.
+* `SimpleGraph.componentSize_mono`: the component of a vertex grows with the graph.
+* `SimpleGraph.Iso.componentSize_eq`: graph isomorphisms preserve component sizes.
 -/
 
 public section
@@ -84,5 +86,19 @@ theorem componentSize_le_card {v : V} {s : Finset V} (hv : v ∈ s)
   rw [componentSize_eq_ncard, ← Set.ncard_coe_finset]
   exact Set.ncard_le_ncard (fun w hw ↦ Reachable.imp_of_adj (p := (· ∈ s))
     (fun a b hab ha ↦ hs a ha b hab) hw hv) s.finite_toSet
+
+/-- When the component of `v` in the larger graph is finite, adding edges can only enlarge the
+component of `v`. -/
+theorem componentSize_mono {G H : SimpleGraph V} (h : G ≤ H) (v : V)
+    [Finite (H.connectedComponentMk v).supp] : G.componentSize v ≤ H.componentSize v := by
+  rw [componentSize, componentSize, Nat.card_coe_set_eq, Nat.card_coe_set_eq]
+  refine Set.ncard_le_ncard (fun w hw ↦ ?_) (Set.toFinite _)
+  rw [ConnectedComponent.mem_supp_connectedComponentMk_iff] at hw ⊢
+  exact hw.mono h
+
+/-- A graph isomorphism preserves the component size of each vertex. -/
+theorem Iso.componentSize_eq {W : Type*} {G' : SimpleGraph W} (φ : G ≃g G') (v : V) :
+    G'.componentSize (φ v) = G.componentSize v :=
+  (Nat.card_congr (φ.bijOn_supp (G.connectedComponentMk v)).equiv).symm
 
 end SimpleGraph

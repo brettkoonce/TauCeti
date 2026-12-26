@@ -7,10 +7,12 @@ module
 
 public import TauCeti.Probability.PointProcess.Poisson.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Measure.CharacteristicFunction.Basic
 public import Mathlib.Analysis.SpecialFunctions.Exp
 import TauCeti.Probability.PointProcess.Poisson.ComplexMGF
 import TauCeti.Probability.PointProcess.Poisson.Dichotomy
 import TauCeti.MeasureTheory.Integral.Exp.TruncatedIntegrand
+import TauCeti.MeasureTheory.Measure.Measurability
 import TauCeti.MeasureTheory.Function.StronglyMeasurable.TruncatedIntegral
 import TauCeti.MeasureTheory.Function.StronglyMeasurable.DominatedApproximation
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -36,6 +38,8 @@ small jumps needs a further limit `ε → 0`.
 
 * `TauCeti.Probability.IsPoissonRandomMeasure.integral_cexp_integral`: the characteristic
   functional `𝔼 exp (i ∫ f dN) = exp (∫ (exp (i f) - 1) dΛ)`.
+* `TauCeti.Probability.IsPoissonRandomMeasure.charFun_map_setIntegral`: the characteristic function
+  of the integral `∫_S f dN` over a set `S` with `Λ S < ∞`, for any measurable `f`.
 
 ## Implementation notes
 
@@ -120,5 +124,22 @@ theorem IsPoissonRandomMeasure.integral_cexp_integral (h : IsPoissonRandomMeasur
     _ = cexp (∫ x, (cexp (I * f x) - 1) ∂Λ) := by
         congr 1
         exact integral_congr_ae (hfg.mono fun x (hx : f x = g x) ↦ by simp only [hx])
+
+/-- **The characteristic function of a Poisson integral over a set of finite intensity.** For a
+Poisson random measure `N` with intensity `Λ`, a measurable set `S` with `Λ S < ∞` and a measurable
+`f : X → ℝ`, the characteristic function of `∫_S f dN` at `u` is
+`exp (∫_S (exp (i u f) - 1) dΛ)`. No integrability of `f` is needed. -/
+theorem IsPoissonRandomMeasure.charFun_map_setIntegral (h : IsPoissonRandomMeasure P N Λ)
+    (hf : Measurable f) {S : Set X} (hS : MeasurableSet S) (hΛ : Λ S < ∞) (u : ℝ) :
+    charFun (P.map fun ω ↦ ∫ x in S, f x ∂N ω) u =
+      cexp (∫ x in S, (cexp ((u * f x : ℝ) * I) - 1) ∂Λ) := by
+  have hY : Measurable fun ω ↦ ∫ x in S, f x ∂N ω :=
+    (hf.stronglyMeasurable.setIntegral_measure h.measurable hS).measurable
+  have hfin : ∫⁻ x in S, min ‖u * f x‖ₑ 1 ∂Λ < ∞ :=
+    (lintegral_mono fun _ ↦ min_le_right _ _).trans_lt (by simpa using hΛ)
+  have key := (h.restrict hS).integral_cexp_integral (hf.const_mul u).aestronglyMeasurable hfin
+  rw [charFun_apply_real, integral_map hY.aemeasurable (by fun_prop)]
+  simp only [integral_const_mul, mul_comm I, ofReal_mul] at key ⊢
+  exact key
 
 end TauCeti.Probability

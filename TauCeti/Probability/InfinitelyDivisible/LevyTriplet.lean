@@ -21,10 +21,14 @@ For `c : ℝ≥0` and a triplet `T = (b, σ², ν)`, the triplet `c • T = (c b
 triplet: `c ν` has no atom at `0`, and `∫ min 1 x² d(c ν) = c ∫ min 1 x² dν` is finite. This is
 the triplet of the law at time `c` of a Lévy process whose law at time `1` has triplet `T`.
 
+Triplets are also added componentwise, `T + S = (b + b', σ² + σ'², ν + ν')`: this is the triplet of
+the convolution of a law with triplet `T` and a law with triplet `S`.
+
 ## Main definitions
 
 * `TauCeti.LevyTriplet`: a real Lévy–Khintchine triplet `(b, σ², ν)`.
 * `TauCeti.LevyTriplet.instMulAction`: the componentwise action of `ℝ≥0` on triplets.
+* `TauCeti.LevyTriplet.instAddCommSemigroup`: the componentwise addition of triplets.
 * `TauCeti.LevyTriplet.restrict T s`: the triplet `(b, σ², ν|_s)`.
 
 ## Main results
@@ -98,6 +102,43 @@ theorem smul_levyMeasure : (c • T).levyMeasure = c • T.levyMeasure :=
 instance instMulAction : MulAction ℝ≥0 LevyTriplet where
   one_smul T := by ext <;> simp
   mul_smul c d T := by ext <;> simp [mul_assoc, mul_smul]
+
+/-- The componentwise sum `(b + b', σ² + σ'², ν + ν')` of two triplets. -/
+instance : Add LevyTriplet where
+  add T S :=
+    { drift := T.drift + S.drift
+      gaussVar := T.gaussVar + S.gaussVar
+      levyMeasure := T.levyMeasure + S.levyMeasure
+      measure_zero := by simp [T.measure_zero, S.measure_zero]
+      lintegral_min_lt_top := by
+        rw [lintegral_add_measure]
+        exact ENNReal.add_lt_top.2 ⟨T.lintegral_min_lt_top, S.lintegral_min_lt_top⟩ }
+
+variable (S : LevyTriplet)
+
+/-- The drift of `T + S` is the sum of the drifts. -/
+@[simp]
+theorem add_drift : (T + S).drift = T.drift + S.drift :=
+  (rfl)
+
+/-- The Gaussian variance of `T + S` is the sum of the Gaussian variances. -/
+@[simp]
+theorem add_gaussVar : (T + S).gaussVar = T.gaussVar + S.gaussVar :=
+  (rfl)
+
+/-- The Lévy measure of `T + S` is the sum of the Lévy measures. -/
+@[simp]
+theorem add_levyMeasure : (T + S).levyMeasure = T.levyMeasure + S.levyMeasure :=
+  (rfl)
+
+/-- Addition of triplets is associative and commutative. -/
+instance instAddCommSemigroup : AddCommSemigroup LevyTriplet where
+  add_assoc T S R := by ext1 <;> simp [add_assoc]
+  add_comm T S := by ext1 <;> simp [add_comm]
+
+/-- Nonnegative multiples distribute over sums of triplets. -/
+protected theorem smul_add : c • (T + S) = c • T + c • S := by
+  ext1 <;> simp [mul_add]
 
 /-- A Lévy measure gives finite mass to `{x | r ≤ |x|}` for every `r > 0`, since `min 1 x²` is
 at least `min 1 r² > 0` there. -/

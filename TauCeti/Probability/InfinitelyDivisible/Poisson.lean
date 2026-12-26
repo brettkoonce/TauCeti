@@ -9,6 +9,7 @@ import TauCeti.Analysis.Bochner.CharFun.Basic
 public import Mathlib.Probability.Distributions.Poisson.Basic
 public import TauCeti.Probability.Distributions.CompoundPoisson.Intensity
 public import TauCeti.Probability.InfinitelyDivisible.Exponent
+public import TauCeti.Probability.InfinitelyDivisible.Gaussian
 public import TauCeti.Probability.InfinitelyDivisible.LaplaceExponent
 
 /-!
@@ -41,6 +42,8 @@ More generally, the compound Poisson law with finite jump measure `λ` has the t
   with jump measure `λ` is `∫ (e^{itx} - 1) dλ(x)`.
 * `TauCeti.LevyTriplet.exponent_compoundPoisson_smul`: for the jump measure `c • ν` with `ν` a
   probability law, it is `c (φ_ν(t) - 1)`.
+* `TauCeti.LevyTriplet.gaussian_add_compoundPoisson`: a triplet with a finite Lévy measure is the
+  sum of a Gaussian and a compound Poisson triplet.
 * `TauCeti.hasLevyTriplet_compoundPoissonMeasure`: the compound Poisson law with jump measure `λ`
   has the triplet `(∫ x 1_{|x| ≤ 1} dλ, 0, λ|_{ℝ ∖ {0}})`.
 
@@ -158,6 +161,18 @@ theorem exponent_compoundPoisson_smul (c : ℝ≥0) (ν : Measure ℝ) [IsProbab
   rw [exponent_compoundPoisson, integral_smul_nnreal_measure,
     integral_sub (integrable_exp_mul_mul_I t) (integrable_const _), ← charFun_apply_real]
   simp [NNReal.smul_def, Complex.real_smul]
+
+/-- **Triplets with a finite Lévy measure.** A triplet `(b, σ², ν)` with `ν` finite is the sum of
+the Gaussian triplet `(b - ∫ x 1_{|x| ≤ 1} dν, σ², 0)` and the compound Poisson triplet with jump
+measure `ν`. -/
+theorem gaussian_add_compoundPoisson (T : LevyTriplet) [IsFiniteMeasure T.levyMeasure] :
+    gaussian (T.drift - ∫ x, Real.truncate 1 x ∂T.levyMeasure) T.gaussVar +
+      compoundPoisson T.levyMeasure = T := by
+  ext1
+  · simp
+  · simp
+  · simp only [add_levyMeasure, gaussian_levyMeasure, compoundPoisson_levyMeasure, zero_add]
+    exact Measure.restrict_eq_self_of_ae_mem (measure_eq_zero_iff_ae_notMem.1 T.measure_zero)
 
 end LevyTriplet
 

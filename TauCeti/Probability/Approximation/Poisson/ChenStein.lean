@@ -19,9 +19,8 @@ A family of indicators indexed by a finite type `ι` is described by its joint l
 on `ι → Bool`. This file defines the number of indicators that are `true` and the intensity of
 `ξ`, the sum of the probabilities of the indicators, and reduces the total variation distance
 between the law of the count and the Poisson law with the same mean to a bound on the Stein
-expectation `E[λ f(W + 1) - W f(W)]` for Lipschitz functions `f`. The theorems on dependency
-neighbourhoods and on increasing couplings use the absolute bound, and the theorem on monotone
-couplings uses a one-sided bound.
+expectation `E[λ f(W + 1) - W f(W)]` for Lipschitz functions `f`. The theorem on increasing
+couplings uses the absolute bound, and the theorem on monotone couplings uses a one-sided bound.
 
 Total variation is Mathlib's `MeasureTheory.tvDist`, which on probability measures takes values in
 `[0, 2]`. At intensity `0` the factor `(1 - exp (-λ)) / λ` is Lean's `0`, and the bounds hold as

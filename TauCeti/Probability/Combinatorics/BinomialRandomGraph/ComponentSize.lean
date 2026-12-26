@@ -203,15 +203,6 @@ private theorem sum_binomialRandom_setOf_discoveries_eq_mul (p : I) (s : Explora
   rw [map_apply .of_discrete (measurableSet_singleton N), mul_comm]
   simp only [Set.preimage, Set.mem_singleton_iff]
 
-/-- The probability that a walk with i.i.d. steps stays positive for `j` steps, averaged over a
-binomial increase of its starting point, increases with the number of trials. -/
-private theorem lintegral_infinitePi_setOf_forall_lt_add_sum_binomial_mono (p : I) {n m : ℕ}
-    (h : n ≤ m) (ν : Measure ℕ) (a j : ℕ) :
-    ∫⁻ r, infinitePi (fun _ : ℕ ↦ ν) {x | ∀ t < j, t < a + r + ∑ i ∈ range t, x i} ∂Bin(n, p) ≤
-      ∫⁻ r, infinitePi (fun _ : ℕ ↦ ν) {x | ∀ t < j, t < a + r + ∑ i ∈ range t, x i} ∂Bin(m, p) :=
-  (stochasticLE_binomial_of_le_trials h p).lintegral_le .of_discrete fun _ _ _ ↦
-    measure_mono fun _ hx t ht ↦ (hx t ht).trans_le (by omega)
-
 /-- **Domination of the exploration.** From a state whose undiscovered vertices number at most
 `m`, the exploration of `G(V, p)` keeps a waiting vertex for `j` steps with at most the
 probability that the walk of independent `Bin(m, p)` steps, started at the number of waiting
@@ -255,7 +246,8 @@ private theorem binomialRandom_setOf_forall_waiting_nonempty_le (p : I) {m : ℕ
           have hu : #s.unseen ≤ m := (card_le_card fun x hx ↦ by
             simp only [mem_unseen] at hx
             simp [hx.1, hx.2.1]).trans hc
-          exact lintegral_infinitePi_setOf_forall_lt_add_sum_binomial_mono p hu _ _ j
+          exact (stochasticLE_binomial_of_le_trials hu p).lintegral_le .of_discrete
+            ((monotone_infinitePi_setOf_forall_lt_add_sum _ j).comp (monotone_id.const_add _))
 
 /-- **Domination by the exploration.** From a state with `r` processed vertices and for
 `m ≤ |V| + 1 - r - j`, the exploration of `G(V, p)` keeps a waiting vertex for `j` steps with at
@@ -300,7 +292,8 @@ private theorem le_binomialRandom_setOf_forall_waiting_nonempty (p : I) {m : ℕ
     rw [binomialRandom_setOf_forall_waiting_nonempty_succ p hd hne,
       MeasureTheory.Measure.infinitePi_setOf_forall_lt_add_sum_succ _ (card_ne_zero.2 hne)]
     calc ∫⁻ r, g r ∂Bin(m, p) ≤ ∫⁻ r, g r ∂Bin(#s.unseen, p) :=
-          lintegral_infinitePi_setOf_forall_lt_add_sum_binomial_mono p hu _ _ j
+          (stochasticLE_binomial_of_le_trials hu p).lintegral_le .of_discrete
+            ((monotone_infinitePi_setOf_forall_lt_add_sum _ j).comp (monotone_id.const_add _))
       _ = ∑ N : Finset V, G(V, p) {G | s.discoveries G = N} * g #N :=
           (sum_binomialRandom_setOf_discoveries_eq_mul p s g).symm
       _ ≤ _ := by

@@ -93,19 +93,12 @@ private theorem scaledIntensity_eq {n : ℕ} (hn : 0 < n) (x : ℝ) :
       ((n + 1) / n * (1 - x / n) ^ n / (1 - ((1 - x / n) ^ n) ^ 2 * (1 - x / n) ^ 2)) ^ 2) := by
   have hn : (0 : ℝ) < n := by exact_mod_cast hn
   have hA : x * (2 - x / n) = n * (1 - (1 - x / n) ^ 2) := by field_simp; ring
-  rw [scaledIntensity, kacIntensity_def, hA]
-  set t := 1 - x / n
-  rw [show Real.pi / n * (√(1 / (1 - t ^ 2) ^ 2 -
-      ((n : ℝ) + 1) ^ 2 * t ^ (2 * n) / (1 - t ^ (2 * n + 2)) ^ 2) / Real.pi) =
-      √(1 / (1 - t ^ 2) ^ 2 -
-      ((n : ℝ) + 1) ^ 2 * t ^ (2 * n) / (1 - t ^ (2 * n + 2)) ^ 2) / n by field_simp,
-    ← Real.sqrt_sq hn.le, ← Real.sqrt_div' _ (sq_nonneg _), Real.sqrt_sq hn.le]
-  congr 1
-  rw [pow_add, mul_comm 2 n, pow_mul]
-  simp only [div_pow, mul_pow]
-  rw [sub_div, div_div, div_div, one_pow, mul_comm ((n : ℝ) ^ 2)]
-  congr 1
-  rw [div_mul_eq_mul_div, div_div, mul_comm ((n : ℝ) ^ 2)]
+  have key (a b p : ℝ) : (1 / (n * a)) ^ 2 - ((n + 1) / n * p / b) ^ 2 =
+      (1 / a ^ 2 - (n + 1) ^ 2 * p ^ 2 / b ^ 2) / n ^ 2 := by ring
+  have hp (t : ℝ) : t ^ (2 * n) = (t ^ n) ^ 2 := by ring
+  rw [scaledIntensity, kacIntensity_def, hA, key, Real.sqrt_div' _ (sq_nonneg _),
+    Real.sqrt_sq hn.le, pow_add, hp]
+  field_simp
 
 /-- On `(0, n)`, the term `D` of `scaledIntensity_eq` is at most `4 / x²`. -/
 private theorem scaled_correction_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x) (hxn : x < n) :
@@ -225,11 +218,9 @@ private theorem tendsto_scaledIntensity {x : ℝ} (hx : 0 < x) :
       have : Real.sinh x ≠ 0 := (Real.sinh_pos_iff.2 hx).ne'
       rw [div_eq_div_iff hd (by positivity), Real.sinh_eq]
       linear_combination h3
-    rw [hs, ← Real.sqrt_sq (zero_le_two (α := ℝ)), ← Real.sqrt_div' _ (sq_nonneg _),
-      Real.sqrt_sq zero_le_two]
-    congr 1
-    simp only [div_pow, mul_pow]
-    ring
+    have hrad : (1 / (x * 2)) ^ 2 - (1 / (2 * Real.sinh x)) ^ 2 =
+        (1 / x ^ 2 - 1 / Real.sinh x ^ 2) / 2 ^ 2 := by ring
+    rw [hs, hrad, Real.sqrt_div' _ (sq_nonneg _), Real.sqrt_sq zero_le_two]
   rw [← hval]
   refine ((Real.continuous_sqrt.tendsto _).comp hlim).congr' ?_
   filter_upwards [eventually_gt_atTop 0] with n hn

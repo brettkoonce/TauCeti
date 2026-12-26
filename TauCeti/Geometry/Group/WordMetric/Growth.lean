@@ -10,6 +10,7 @@ public import Mathlib.Analysis.Subadditive
 public import Mathlib.Geometry.Group.WordMetric
 import Mathlib.Data.Fintype.BigOperators
 import TauCeti.Analysis.SpecialFunctions.Log.Limits
+import TauCeti.Data.Int.Interval
 import TauCeti.Geometry.Group.WordMetric.Basic
 
 /-!
@@ -274,7 +275,7 @@ theorem growth_le_two_mul_add_one_pow_card [Finite ι] (n : ℕ) :
       (box.image fun c ↦ ∏ i, Q.val i ^ c i : Finset A) := by
     intro g hg
     obtain ⟨l, hl, rfl⟩ := (Q.wordLength_le_iff g).1 hg
-    obtain ⟨c, hc, hprod⟩ := Q.exists_wordProd_eq_prod_zpow l
+    obtain ⟨c, hc, hprod⟩ := Q.exists_prod_zpow_eq_wordProd l
     refine Finset.mem_coe.2 (Finset.mem_image.2 ⟨c, Fintype.mem_piFinset.2 fun i ↦ ?_, hprod⟩)
     exact Finset.mem_Icc.2 (abs_le.1 ((hc i).trans (by exact_mod_cast hl)))
   calc Q.growth n ≤ (box.image fun c ↦ ∏ i, Q.val i ^ c i).card := by
@@ -282,14 +283,12 @@ theorem growth_le_two_mul_add_one_pow_card [Finite ι] (n : ℕ) :
         exact Set.ncard_le_ncard hsub (Finset.finite_toSet _)
     _ ≤ box.card := Finset.card_image_le
     _ = (2 * n + 1) ^ Nat.card ι := by
-        rw [Fintype.card_piFinset, Finset.prod_const, Finset.card_univ, Int.card_Icc,
-          Nat.card_eq_fintype_card]
-        congr 1
-        omega
+        rw [Fintype.card_piFinset, Finset.prod_const, Finset.card_univ,
+          Int.card_Icc_neg_natCast_natCast, Nat.card_eq_fintype_card]
 
 /-- **A finitely generated commutative group has growth exponent zero.** -/
-@[to_additive /-- **A finitely generated commutative additive group has growth exponent
-zero.** -/]
+@[to_additive (attr := simp) /-- **A finitely generated commutative additive group has growth
+exponent zero.** -/]
 theorem growthExponent_eq_zero [Finite ι] : Q.growthExponent = 0 := by
   refine Q.growthExponent_eq_zero_of_growth_le (C := 2 ^ Nat.card ι) (d := Nat.card ι) fun n ↦ ?_
   rw [← mul_pow]

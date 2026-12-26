@@ -183,7 +183,7 @@ of powers of the generators with exponents of absolute value at most `m`. -/
 @[to_additive /-- In a commutative additive group, the sum of a word of length `m` over a finite
 family is a combination of the generators with integer coefficients of absolute value at most
 `m`. -/]
-theorem exists_wordProd_eq_prod_zpow [Fintype ι] (l : List (ι × Bool)) :
+theorem exists_prod_zpow_eq_wordProd [Fintype ι] (l : List (ι × Bool)) :
     ∃ c : ι → ℤ, (∀ i, |c i| ≤ l.length) ∧ ∏ i, Q.val i ^ c i = Q.wordProd l := by
   classical
   induction l with

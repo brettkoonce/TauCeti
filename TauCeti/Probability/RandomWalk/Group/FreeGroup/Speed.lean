@@ -405,6 +405,7 @@ theorem tendsto_integral_norm_mconvolutionPower_freeWalkStep_div [Nontrivial α]
 /-- **The speed of the simple random walk on a free group**, as the rate of escape
 `MeasureTheory.Measure.walkSpeed` for the reduced word length: for `k = |α| ≥ 2` it is
 `(k - 1)/k`. -/
+@[simp]
 theorem walkSpeed_freeWalkStep [Nontrivial α] :
     (freeWalkStep α).walkSpeed (fun g ↦ (g.norm : ℝ)) =
       (Fintype.card α - 1) / Fintype.card α := by

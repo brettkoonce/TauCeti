@@ -17,8 +17,10 @@ For a measure `μ` on `ℝ≥0 × E`, a measurable set `B ⊆ E` and a function 
 window `(0, t] × B`, dominated convergence over pointwise converging sets
 (`MeasureTheory.tendsto_setIntegral_of_eventually_mem_iff`) makes the function
 `t ↦ ∫_{(0,t] × B} g dμ` càdlàg (`MeasureTheory.isCadlag_setIntegral_Ioc_prod`), with left limit
-`∫_{(0,t) × B} g dμ` at `t` (`MeasureTheory.tendsto_setIntegral_Ioc_prod_nhdsLT`). Its increment
-over `(s, t]` is the integral over `(s, t] × B`
+`∫_{(0,t) × B} g dμ` at `t` (`MeasureTheory.tendsto_setIntegral_Ioc_prod_nhdsLT`). Its jump at
+`t > 0` is the integral over the slice `{t} × B`
+(`MeasureTheory.setIntegral_Ioc_prod_sub_leftLim`), and its increment over `(s, t]` is the integral
+over `(s, t] × B`
 (`MeasureTheory.setIntegral_Ioc_prod_sub_setIntegral_Ioc_prod`). Applied to a random measure, this
 makes the paths of a sum of marks of its points over `(0, t]` càdlàg.
 -/
@@ -71,6 +73,21 @@ theorem isCadlag_setIntegral_Ioc_prod (hB : MeasurableSet B)
     · filter_upwards [Ioo_mem_nhdsGT h] with u hu
       simp only [mem_prod, mem_Ioc]
       exact ⟨fun h' ↦ absurd h'.1.2 (not_le.2 hu.2), fun h' ↦ absurd h'.1.2 (not_le.2 h)⟩
+
+/-- When `g` is integrable on `(0, t] × B`, the jump of `u ↦ ∫_{(0,u] × B} g dμ` at the time
+`t > 0` is the integral of `g` over the slice `{t} × B`. -/
+theorem setIntegral_Ioc_prod_sub_leftLim (hB : MeasurableSet B) {t : ℝ≥0} (ht : 0 < t)
+    (hg : IntegrableOn g (Ioc 0 t ×ˢ B) μ) :
+    ∫ p in Ioc 0 t ×ˢ B, g p ∂μ - Function.leftLim (fun u ↦ ∫ p in Ioc 0 u ×ˢ B, g p ∂μ) t =
+      ∫ p in {t} ×ˢ B, g p ∂μ := by
+  have : (𝓝[<] t).NeBot := nhdsLT_neBot_of_exists_lt ⟨0, ht⟩
+  have hU : Ioc 0 t ×ˢ B = Ioo 0 t ×ˢ B ∪ {t} ×ˢ B := by
+    rw [← union_prod, Ioo_union_right ht]
+  rw [leftLim_eq_of_tendsto (tendsto_setIntegral_Ioc_prod_nhdsLT hB hg)]
+  rw [hU] at hg ⊢
+  rw [setIntegral_union (Disjoint.set_prod_left (by simp) _ _)
+    ((measurableSet_singleton t).prod hB) (hg.mono_set subset_union_left)
+    (hg.mono_set subset_union_right), add_sub_cancel_left]
 
 /-- When `g` is integrable on `(0, t] × B`, the increment of `u ↦ ∫_{(0,u] × B} g dμ` over
 `(s, t]` is the integral of `g` over `(s, t] × B`. -/

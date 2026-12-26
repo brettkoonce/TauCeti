@@ -101,10 +101,10 @@ private theorem scaledIntensity_eq {n : ℕ} (hn : 0 < n) (x : ℝ) :
   field_simp
 
 /-- On `(0, n)`, the term `D` of `scaledIntensity_eq` is at most `4 / x²`. -/
-private theorem scaled_correction_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x) (hxn : x < n) :
+private theorem scaled_correction_le {n : ℕ} {x : ℝ} (hx : 0 < x) (hxn : x < n) :
     (n + 1) / n * (1 - x / n) ^ n / (1 - ((1 - x / n) ^ n) ^ 2 * (1 - x / n) ^ 2) ≤ 4 / x ^ 2 := by
+  have hn : (0 : ℝ) < n := hx.trans hxn
   have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
-  have hn : (0 : ℝ) < n := by linarith
   have ht0 : 0 < 1 - x / n := by rw [sub_pos, div_lt_one hn]; exact hxn
   have ht1 : 1 - x / n ≤ 1 := by linarith [div_pos hx hn]
   have hpow : (1 - x / n) ^ n ≤ Real.exp (-x) := Real.one_sub_div_pow_le_exp_neg hxn.le
@@ -130,8 +130,8 @@ private theorem scaled_correction_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < 
     _ ≤ _ := by gcongr
 
 /-- On `(0, n)`, dropping the term `D` of `scaledIntensity_eq` costs at most `4 / x²`. -/
-private theorem abs_scaledIntensity_sub_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x)
-    (hxn : x < n) : |scaledIntensity n x - 1 / (x * (2 - x / n))| ≤ 4 / x ^ 2 := by
+private theorem abs_scaledIntensity_sub_le {n : ℕ} {x : ℝ} (hx : 0 < x) (hxn : x < n) :
+    |scaledIntensity n x - 1 / (x * (2 - x / n))| ≤ 4 / x ^ 2 := by
   have hn0 : (0 : ℝ) < n := hx.trans hxn
   have ht0 : 0 ≤ 1 - x / n := by rw [sub_nonneg, div_le_one hn0]; exact hxn.le
   have ht1 : 1 - x / n ≤ 1 := by linarith [div_pos hx hn0]
@@ -141,8 +141,8 @@ private theorem abs_scaledIntensity_sub_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx 
     rw [← mul_pow, ← pow_succ]
     exact pow_le_one₀ (by positivity) (pow_le_one₀ ht0 ht1)
   have hA : 0 ≤ 1 / (x * (2 - x / n)) := one_div_nonneg.2 (mul_nonneg hx.le (by linarith))
-  refine le_trans ?_ (scaled_correction_le hn hx hxn)
-  rw [scaledIntensity_eq hn x]
+  refine le_trans ?_ (scaled_correction_le hx hxn)
+  rw [scaledIntensity_eq (by exact_mod_cast hn0) x]
   -- For `A, D ≥ 0` one has `A − D ≤ √(A² − D²) ≤ A`.
   set A := 1 / (x * (2 - x / n))
   set D := (n + 1) / n * (1 - x / n) ^ n / (1 - ((1 - x / n) ^ n) ^ 2 * (1 - x / n) ^ 2)
@@ -161,8 +161,9 @@ private theorem abs_scaledIntensity_sub_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx 
 private def compensated (n : ℕ) (x : ℝ) : ℝ :=
   scaledIntensity n x - 1 / (2 * (x + 1)) - 1 / (2 * (2 * n - x))
 
-private theorem abs_compensated_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x) (hxn : x < n) :
+private theorem abs_compensated_le {n : ℕ} {x : ℝ} (hx : 0 < x) (hxn : x < n) :
     |compensated n x| ≤ 10 * (1 + x ^ 2)⁻¹ := by
+  have hn : (0 : ℝ) < n := hx.trans hxn
   have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
   rw [← div_eq_mul_inv]
   rcases le_or_gt x 1 with hx1 | hx1
@@ -175,8 +176,7 @@ private theorem abs_compensated_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x)
     have h7 : 5 ≤ 10 / (1 + x ^ 2) := by rw [le_div_iff₀ (by positivity)]; nlinarith
     rw [compensated, abs_le]
     constructor <;> linarith
-  · have hn0 : (n : ℝ) ≠ 0 := by linarith
-    have h2n : 0 < 2 * (n : ℝ) - x := by linarith
+  · have h2n : 0 < 2 * (n : ℝ) - x := by linarith
     -- By partial fractions the main term is compensated up to `1/(2x(x + 1))`.
     have hA : 1 / (x * (2 - x / n)) - 1 / (2 * (x + 1)) - 1 / (2 * (2 * n - x)) =
         1 / (2 * (x * (x + 1))) := by
@@ -189,7 +189,7 @@ private theorem abs_compensated_le {n : ℕ} (hn : 0 < n) {x : ℝ} (hx : 0 < x)
         = |(scaledIntensity n x - 1 / (x * (2 - x / n))) + 1 / (2 * (x * (x + 1)))| := by
           rw [← hA, compensated]; ring_nf
       _ ≤ 4 / x ^ 2 + 1 / x ^ 2 := (abs_add_le _ _).trans
-          (add_le_add (abs_scaledIntensity_sub_le hn hx hxn) (by rwa [abs_of_pos (by positivity)]))
+          (add_le_add (abs_scaledIntensity_sub_le hx hxn) (by rwa [abs_of_pos (by positivity)]))
       _ = 5 / x ^ 2 := by ring
       _ ≤ 10 / (1 + x ^ 2) := by
           rw [div_le_div_iff₀ (by positivity) (by positivity)]; nlinarith
@@ -244,8 +244,8 @@ theorem integrableOn_kacConstant_integrand :
   refine ((integrable_inv_one_add_sq.const_mul 20).integrableOn (s := Ioi 0)).mono'
     (by fun_prop) ((ae_restrict_iff' measurableSet_Ioi).2 (ae_of_all _ fun x (hx : 0 < x) ↦ ?_))
   have h := le_of_tendsto (tendsto_compensated hx).abs (by
-    filter_upwards [eventually_gt_atTop 0, eventually_gt_atTop ⌈x⌉₊] with n hn hxn
-    exact abs_compensated_le hn hx (Nat.lt_of_ceil_lt hxn))
+    filter_upwards [eventually_gt_atTop ⌈x⌉₊] with n hxn
+    exact abs_compensated_le hx (Nat.lt_of_ceil_lt hxn))
   rw [abs_div, abs_two, div_le_iff₀ two_pos] at h
   rw [Real.norm_eq_abs]
   linarith
@@ -314,7 +314,7 @@ private theorem tendsto_integral_compensated :
       integral_Ioc_eq_integral_Ioo]
   · by_cases hx : x ∈ Ioo 0 (n : ℝ)
     · rw [indicator_of_mem hx, Real.norm_eq_abs]
-      exact abs_compensated_le (by exact_mod_cast hx.1.trans hx.2) hx.1 hx.2
+      exact abs_compensated_le hx.1 hx.2
     · rw [indicator_of_notMem hx, norm_zero]
       positivity
   · filter_upwards [eventually_gt_atTop ⌈x⌉₊] with n hn

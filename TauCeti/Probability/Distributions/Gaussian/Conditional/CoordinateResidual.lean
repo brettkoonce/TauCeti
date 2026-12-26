@@ -19,8 +19,8 @@ singular. Subtracting from `X` its regression on the coordinate `X k` leaves the
 
 `X - (X k / S k k) • S.col k`,
 
-which is `EuclideanSpace.gaussianCoordResidual S k` applied to `X`. It is a linear image of `X`, it
-is independent of `X k`, and the covariance of its pairings with `y` and `z` is
+which is `Matrix.gaussianCoordResidual S k` applied to `X`. It is a linear image of `X`, it is
+independent of `X k`, and the covariance of its pairings with `y` and `z` is
 `y ⬝ᵥ S *ᵥ z - (S *ᵥ y) k * (S *ᵥ z) k / S k k`.
 
 If `S k k = 0` then `X k` is almost surely constant, the convention `0⁻¹ = 0` makes the residual
@@ -28,15 +28,14 @@ equal to `X`, and all statements remain true.
 
 ## Main definitions
 
-* `EuclideanSpace.gaussianCoordResidual`: the residual on the coordinate `k`, as a continuous linear
-  map.
+* `Matrix.gaussianCoordResidual`: the residual on the coordinate `k`, as a continuous linear map.
 
 ## Main results
 
 * `ProbabilityTheory.HasLaw.indepFun_gaussianCoordResidual`: the residual is independent of the
   coordinate.
-* `ProbabilityTheory.HasLaw.covariance_gaussianCoordResidual`: the covariances of the pairings of
-  the residual with fixed vectors.
+* `ProbabilityTheory.HasLaw.covariance_sum_gaussianCoordResidual_mul`: the covariances of the
+  pairings of the residual with fixed vectors.
 
 ## References
 
@@ -48,7 +47,7 @@ public section
 open MeasureTheory ProbabilityTheory
 open scoped Matrix RealInnerProductSpace
 
-namespace EuclideanSpace
+namespace Matrix
 
 variable {ι : Type*} [Fintype ι]
 
@@ -64,7 +63,7 @@ theorem gaussianCoordResidual_apply (S : Matrix ι ι ℝ) (k : ι) (x : Euclide
   simp [gaussianCoordResidual]
 
 /-- Pairing the residual with `y` corrects the pairing of `x` with `y` by a multiple of `x k`. -/
-theorem sum_gaussianCoordResidual_mul {S : Matrix ι ι ℝ} (hS : S.IsSymm) (k : ι)
+theorem IsSymm.sum_gaussianCoordResidual_mul {S : Matrix ι ι ℝ} (hS : S.IsSymm) (k : ι)
     (x : EuclideanSpace ℝ ι) (y : ι → ℝ) :
     ∑ i, gaussianCoordResidual S k x i * y i =
       ∑ i, x i * y i - x k * ((S k k)⁻¹ * (S *ᵥ y) k) := by
@@ -75,32 +74,32 @@ theorem sum_gaussianCoordResidual_mul {S : Matrix ι ι ℝ} (hS : S.IsSymm) (k 
     mul_assoc]
 
 /-- Pairing the residual with `y` is pairing the original vector with a corrected `y`. -/
-theorem sum_gaussianCoordResidual_mul_eq_inner [DecidableEq ι] {S : Matrix ι ι ℝ} (hS : S.IsSymm)
-    (k : ι) (x : EuclideanSpace ℝ ι) (y : ι → ℝ) :
+theorem IsSymm.sum_gaussianCoordResidual_mul_eq_inner [DecidableEq ι] {S : Matrix ι ι ℝ}
+    (hS : S.IsSymm) (k : ι) (x : EuclideanSpace ℝ ι) (y : ι → ℝ) :
     ∑ i, gaussianCoordResidual S k x i * y i =
       ⟪WithLp.toLp 2 (y - Pi.single k ((S k k)⁻¹ * (S *ᵥ y) k)), x⟫ := by
-  rw [sum_gaussianCoordResidual_mul hS]
+  rw [hS.sum_gaussianCoordResidual_mul]
   simp [PiLp.inner_apply, mul_sub, Finset.sum_sub_distrib]
 
-end EuclideanSpace
+end Matrix
 
 namespace ProbabilityTheory.HasLaw
 
-open EuclideanSpace
+open Matrix
 
 variable {Ω ι : Type*} [MeasurableSpace Ω] {P : Measure Ω} [Fintype ι] [DecidableEq ι]
   {X : Ω → EuclideanSpace ℝ ι} {μ : EuclideanSpace ℝ ι} {S : Matrix ι ι ℝ}
 
 /-- The covariance of the pairings of the residual with `y` and `z` is the covariance of the
 pairings of `X`, corrected for the coordinate `k`. -/
-theorem covariance_gaussianCoordResidual (hX : HasLaw X (multivariateGaussian μ S) P)
+theorem covariance_sum_gaussianCoordResidual_mul (hX : HasLaw X (multivariateGaussian μ S) P)
     (hS : S.PosSemidef) (k : ι) (y z : ι → ℝ) :
     cov[fun ω ↦ ∑ i, gaussianCoordResidual S k (X ω) i * y i,
         fun ω ↦ ∑ i, gaussianCoordResidual S k (X ω) i * z i; P] =
       y ⬝ᵥ S *ᵥ z - (S *ᵥ y) k * (S *ᵥ z) k / S k k := by
   have hsymm := hS.isHermitian.isSymm
   have hy := hsymm.dotProduct_col y k
-  simp_rw [sum_gaussianCoordResidual_mul_eq_inner hsymm]
+  simp_rw [hsymm.sum_gaussianCoordResidual_mul_eq_inner]
   rw [hX.covariance_inner_multivariateGaussian hS, EuclideanSpace.inner_eq_star_dotProduct]
   simp [dotProduct_sub, dotProduct_comm _ y, hy]
   by_cases hk : S k k = 0
@@ -140,8 +139,8 @@ theorem indepFun_gaussianCoordResidual (hX : HasLaw X (multivariateGaussian μ S
       simp
 
 /-- Pairings of the residual with two vectors are jointly Gaussian. -/
-theorem hasGaussianLaw_gaussianCoordResidual (hX : HasLaw X (multivariateGaussian μ S) P) (k : ι)
-    (y z : ι → ℝ) :
+theorem hasGaussianLaw_sum_gaussianCoordResidual_mul
+    (hX : HasLaw X (multivariateGaussian μ S) P) (k : ι) (y z : ι → ℝ) :
     HasGaussianLaw (fun ω ↦ (∑ i, gaussianCoordResidual S k (X ω) i * y i,
       ∑ i, gaussianCoordResidual S k (X ω) i * z i)) P := by
   convert hX.hasGaussianLaw.map_fun (((innerSL ℝ (WithLp.toLp 2 y)).prod
@@ -149,7 +148,7 @@ theorem hasGaussianLaw_gaussianCoordResidual (hX : HasLaw X (multivariateGaussia
   simp [PiLp.inner_apply]
 
 /-- The mean of a pairing of the residual is the pairing of the residual of the mean. -/
-theorem integral_gaussianCoordResidual (hX : HasLaw X (multivariateGaussian μ S) P) (k : ι)
+theorem integral_sum_gaussianCoordResidual_mul (hX : HasLaw X (multivariateGaussian μ S) P) (k : ι)
     (y : ι → ℝ) :
     ∫ ω, ∑ i, gaussianCoordResidual S k (X ω) i * y i ∂P =
       ∑ i, gaussianCoordResidual S k μ i * y i := by

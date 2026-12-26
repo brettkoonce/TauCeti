@@ -31,7 +31,7 @@ The number of zeros is counted without multiplicity.
 The proof does not condition on the value of the random function. Near a point where the value has
 nonzero covariance with some coefficient `a k`, all functions can be rescaled so that this
 covariance is constant. The random function is then the sum of `a k` and a function of the residual
-of `a` on `a k` (`EuclideanSpace.gaussianCoordResidual`), which is independent of `a k`, and the
+of `a` on `a k` (`Matrix.gaussianCoordResidual`), which is independent of `a k`, and the
 Kac–Rice formula at an independent level
 (`TauCeti.lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal`) applies. This needs no regularity
 beyond differentiability, and `S` may be singular.
@@ -48,7 +48,7 @@ beyond differentiability, and `S` may be singular.
 
 public section
 
-open EuclideanSpace Function MeasureTheory ProbabilityTheory Set
+open Function Matrix MeasureTheory ProbabilityTheory Set
 open scoped ENNReal Matrix RealInnerProductSpace Topology
 
 namespace TauCeti
@@ -99,7 +99,7 @@ private theorem lintegral_encard_zeros_eq_of_mulVec_eq (hS : S.PosSemidef)
     ext t
     refine and_congr_right fun ht ↦ ?_
     simp only [G]
-    rw [sum_gaussianCoordResidual_mul hS.isHermitian.isSymm, hφk t ht, inv_mul_cancel₀ hk, mul_one,
+    rw [hS.isHermitian.isSymm.sum_gaussianCoordResidual_mul, hφk t ht, inv_mul_cancel₀ hk, mul_one,
       add_sub_cancel]
   simp_rw [hset]
   rw [lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal
@@ -110,22 +110,22 @@ private theorem lintegral_encard_zeros_eq_of_mulVec_eq (hS : S.PosSemidef)
   · refine setLIntegral_congr_fun hB fun t ht ↦ ?_
     have hvar (y : ι → ℝ) : Var[fun ω ↦ ∑ i, gaussianCoordResidual S k (a ω) i * y i; P] =
         y ⬝ᵥ S *ᵥ y - (S *ᵥ y) k * (S *ᵥ y) k / S k k := by
-      rw [← ha.covariance_gaussianCoordResidual hS, covariance_self
-        (ha.hasGaussianLaw_gaussianCoordResidual k y y).fst.aemeasurable]
+      rw [← ha.covariance_sum_gaussianCoordResidual_mul hS, covariance_self
+        (ha.hasGaussianLaw_sum_gaussianCoordResidual_mul k y y).fst.aemeasurable]
     simp only [(hderiv ht _).deriv]
     simp only [G]
-    rw [hvar, hvar, ha.covariance_gaussianCoordResidual hS, hφk t ht, hφk' t ht,
+    rw [hvar, hvar, ha.covariance_sum_gaussianCoordResidual_mul hS, hφk t ht, hφk' t ht,
       Real.coe_toNNReal _ hk0, Matrix.zeroIntensity_def, Matrix.zeroGram_def, mul_self_div_self,
       add_sub_cancel]
     simp
   · intro t ht
     simp only [(hderiv ht _).deriv]
-    exact ha.hasGaussianLaw_gaussianCoordResidual k _ _
+    exact ha.hasGaussianLaw_sum_gaussianCoordResidual_mul k _ _
   · intro t _
-    exact (ha.integral_gaussianCoordResidual k (φ · t)).trans (by simp)
+    exact (ha.integral_sum_gaussianCoordResidual_mul k (φ · t)).trans (by simp)
   · intro t ht
     simp only [(hderiv ht _).deriv]
-    exact (ha.integral_gaussianCoordResidual k fun i ↦ deriv (φ i) t).trans (by simp)
+    exact (ha.integral_sum_gaussianCoordResidual_mul k fun i ↦ deriv (φ i) t).trans (by simp)
 
 /-- The formula when the covariance `(S v(t))ₖ` of the value of the random function with a fixed
 coefficient `a k` does not vanish on `B`. Dividing all functions by it changes neither the zeros nor

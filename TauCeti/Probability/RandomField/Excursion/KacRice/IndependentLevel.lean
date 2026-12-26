@@ -40,7 +40,8 @@ of the others.
 
 ## Main results
 
-* `TauCeti.lintegral_encard_eq_of_indepFun`: the Kac–Rice formula at an independent random level.
+* `TauCeti.lintegral_encard_levelSet_eq_of_indepFun`: the Kac–Rice formula at an independent
+  random level.
 * `TauCeti.lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal`: the zeros of a Gaussian function
   on the line with an independent Gaussian summand that does not depend on the point.
 
@@ -113,7 +114,7 @@ of self-maps of a finite-dimensional real inner product space, let the random in
 level `ξ` be independent, and let `ξ` have density `p`. If for almost every value `x` of `X` the map
 `F · x` is differentiable at every point of the Borel set `B`, then the expected number of `t ∈ B`
 with `F t X = ξ` is `∫_B E[|det DF(t, X)| p(F t X)] dt`. Both sides may be infinite. -/
-theorem lintegral_encard_eq_of_indepFun {P : Measure Ω} [IsFiniteMeasure P] {X : Ω → 𝓧}
+theorem lintegral_encard_levelSet_eq_of_indepFun {P : Measure Ω} [IsFiniteMeasure P] {X : Ω → 𝓧}
     {ξ : Ω → E} (hX : AEMeasurable X P) {p : E → ℝ≥0∞} (hp : Measurable p)
     (hξ : HasLaw ξ (volume.withDensity p) P) (hind : IndepFun X ξ P) {F : E → 𝓧 → E}
     (hF : Measurable (uncurry F)) {B : Set E} (hB : MeasurableSet B)
@@ -170,7 +171,7 @@ theorem lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal {P : Measure Ω} {X
     ext t
     simp [add_eq_zero_iff_eq_neg']
   simp_rw [hset]
-  rw [lintegral_encard_eq_of_indepFun hX (measurable_gaussianPDF 0 v) hξ
+  rw [lintegral_encard_levelSet_eq_of_indepFun hX (measurable_gaussianPDF 0 v) hξ
     (hind.comp measurable_id measurable_neg) hG hB hd]
   refine setLIntegral_congr_fun hB fun t ht ↦ ?_
   rw [← (hgauss t ht).lintegral_abs_mul_gaussianPDF (hG0 t ht) (hG1 t ht) hv]

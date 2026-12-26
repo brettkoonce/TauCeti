@@ -7,7 +7,6 @@ module
 
 public import TauCeti.Analysis.SierpinskiGasket.Laplacian
 public import TauCeti.Analysis.SierpinskiGasket.TentFunction
-import TauCeti.MeasureTheory.Integral.Bochner.Set
 
 /-!
 # The level systems of Poisson's equation on the Sierpiński gasket
@@ -25,9 +24,10 @@ tent functions of level `n`, with the same coefficients as in the expression of 
 `L_n`. So there is one function `g` on `V_*`, with prescribed corner values, that solves all of
 them (`exists_levelNetwork_laplacian_mulVec_eq_neg_integral`), and it is unique
 (`eqOn_vertexSet_of_levelNetwork_laplacian_mulVec_eq`). These statements hold for every measure
-carried by the gasket.
+carried by the gasket and every integrable `φ`.
 
-If a solution `g` of all the level systems is continuous on `K`, then `Δg = φ` on `K`
+If `φ` is continuous on `K` and a solution `g` of all the level systems is continuous on `K`, then
+`Δg = φ` on `K`
 (`isLaplacianOn_of_levelNetwork_laplacian_mulVec_eq_neg_integral`): the scaled level Laplacian
 at `x` is the mean of `φ` with respect to the weight `ψ_x^m`, which has total mass `(2/3) 3^(-m)`
 and is supported within `2^(-m)` of `x`. The solution constructed here is given on `V_*` only; its
@@ -57,9 +57,9 @@ namespace TauCeti.SierpinskiGasket
 
 variable {K : Set Plane} {m n : ℕ} {μ : Measure Plane} {φ : Plane → ℝ}
 
-/-- **Consistency of the level systems.** Let `μ` be a measure carried by the gasket. If the
-Laplacian of level `n` of `v` is `-∫ ψ_y^n φ dμ` at every vertex `y` of level `n` outside the
-corners, then the same holds at every level `m ≤ n`. -/
+/-- **Consistency of the level systems.** Let `μ` be a measure carried by the gasket and
+`φ` integrable. If the Laplacian of level `n` of `v` is `-∫ ψ_y^n φ dμ` at every vertex `y` of
+level `n` outside the corners, then the same holds at every level `m ≤ n`. -/
 theorem levelNetwork_laplacian_mulVec_eq_neg_integral_of_le (hK : sierpinskiIFS.IsAttractor K)
     (hμ : ∀ᵐ y ∂μ, y ∈ K) (hφ : Integrable φ μ) (hmn : m ≤ n) {v : Plane → ℝ}
     (hv : ∀ y : ↥(vertices n), (y : Plane) ∉ vertices 0 →
@@ -82,22 +82,6 @@ theorem levelNetwork_laplacian_mulVec_eq_neg_integral_of_le (hK : sierpinskiIFS.
   simp only [← mul_assoc, ← Finset.sum_mul]
   rw [Finset.sum_coe_sort (vertices n) fun y ↦ tentFunction m x y * tentFunction n y z,
     ← tentFunction_eq_sum hK hmn _ hz]
-
-/-- **Uniqueness on the vertices.** Two functions with the same corner values whose Laplacians
-agree at every level outside the corners agree on `V_*`. -/
-theorem eqOn_vertexSet_of_levelNetwork_laplacian_mulVec_eq {f g : Plane → ℝ}
-    (hc : ∀ i, f (corner i) = g (corner i))
-    (h : ∀ (m : ℕ) (x : ↥(vertices m)), (x : Plane) ∉ vertices 0 →
-      ((levelNetwork m).laplacian *ᵥ fun y ↦ f y) x =
-        ((levelNetwork m).laplacian *ᵥ fun y ↦ g y) x) : EqOn f g vertexSet := by
-  classical
-  intro x hx
-  obtain ⟨m, hm⟩ := mem_vertexSet.1 hx
-  refine congrFun ((existsUnique_levelNetwork_laplacian_mulVec_eq m (fun y ↦ g y)
-    ((levelNetwork m).laplacian *ᵥ fun y ↦ g y)).unique (y₁ := fun y ↦ f y) (y₂ := fun y ↦ g y)
-    ⟨fun y hy ↦ ?_, h m⟩ ⟨fun _ _ ↦ rfl, fun _ _ ↦ rfl⟩) ⟨x, hm⟩
-  obtain ⟨i, hi⟩ := mem_vertices_zero.1 hy
-  simp only [← hi, hc]
 
 /-- **Compatible solutions of the level systems of Poisson's equation.** Let `μ` be a measure
 carried by the gasket and `φ` integrable. For all corner values `b` there is a function `g` on the
@@ -127,18 +111,16 @@ theorem exists_levelNetwork_laplacian_mulVec_eq_neg_integral (hK : sierpinskiIFS
         ⟨fun y hy ↦ hu n hy,
           levelNetwork_laplacian_mulVec_eq_neg_integral_of_le hK hμ hφ hmn (hL n)⟩
         ⟨fun y hy ↦ hu m hy, hL m⟩) ⟨x, hx⟩
-  let g (x : Plane) : ℝ := if h : ∃ n, x ∈ vertices n then u (Nat.find h) x else 0
-  have hg (n : ℕ) : EqOn g (u n) (vertices n) := fun x hx ↦ by
-    have h : ∃ n, x ∈ vertices n := ⟨n, hx⟩
-    exact (dite_eq_left h).trans (hcons (Nat.find_min' h hx) (Nat.find_spec h)).symm
+  obtain ⟨g, hg⟩ := exists_eqOn_vertices fun n ↦ hcons n.le_succ
   refine ⟨g, fun i ↦ ?_, fun m x hx ↦ ?_⟩
   · rw [hg 0 (corner_mem_vertices 0 i), hu 0 (corner_mem_vertices 0 i)]
     exact congrFun hβ i
   · rw [← hL m x hx, funext fun y : ↥(vertices m) ↦ hg m y.property]
 
-/-- The mean of `φ` with weight a tent function is close to the value of `φ` at its vertex: if `φ`
-varies by at most `ε` within `2^(-m)` of `x` on the gasket, then `∫ ψ_x^m φ dμ` differs from
-`(2/3) 3^(-m) φ(x)` by at most `(2/3) 3^(-m) ε`. -/
+/-- The mean of `φ` with weight a tent function is close to the value of `φ` at its vertex. Let `μ`
+be the self-similar probability measure with weights `1/3`, `φ` integrable, and `x` a vertex of
+level `m` outside the corners. If `φ` varies by at most `ε` within `2^(-m)` of `x` on the gasket,
+then `∫ ψ_x^m φ dμ` differs from `(2/3) 3^(-m) φ(x)` by at most `(2/3) 3^(-m) ε`. -/
 theorem abs_integral_tentFunction_mul_sub_le [IsProbabilityMeasure μ]
     (hK : sierpinskiIFS.IsAttractor K)
     (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) (hφ : Integrable φ μ) {x : Plane}
@@ -146,8 +128,7 @@ theorem abs_integral_tentFunction_mul_sub_le [IsProbabilityMeasure μ]
     (hε : ∀ y ∈ K, dist y x ≤ (1 / 2) ^ m → |φ y - φ x| ≤ ε) :
     |∫ y, tentFunction m x y * φ y ∂μ - 2 / 3 * (3 ^ m : ℝ)⁻¹ * φ x| ≤
       2 / 3 * (3 ^ m : ℝ)⁻¹ * ε := by
-  have hae : ∀ᵐ y ∂μ, y ∈ K :=
-    (mem_ae_iff_prob_eq_one hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)
+  have hae := hK.ae_mem hμ
   have hi (c : ℝ) := integrable_tentFunction_mul hK hae (integrable_const (μ := μ) c) m x
   rw [← integral_tentFunction_of_notMem_vertices_zero hK hμ hx hx₀, ← integral_mul_const (φ x),
     ← integral_mul_const ε, ← integral_sub (integrable_tentFunction_mul hK hae hφ m x) (hi _),
@@ -175,8 +156,7 @@ theorem isLaplacianOn_of_levelNetwork_laplacian_mulVec_eq_neg_integral [IsProbab
     (hK.isCompact.uniformContinuousOn_of_continuous hφ) ε hε
   obtain ⟨M, hM⟩ := exists_pow_lt_of_lt_one hδ (show (1 / 2 : ℝ) < 1 by norm_num)
   refine ⟨M, fun m hm x hx ↦ ?_⟩
-  have hφi : Integrable φ μ := integrable_of_continuousOn_of_measure_compl_eq_zero hK.isCompact
-    ((prob_compl_eq_zero_iff hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)) hφ
+  have hφi := hK.integrable_of_continuousOn hμ hφ
   have hxK := vertexSet_subset_of_isAttractor hK (vertices_subset_vertexSet m x.property)
   have key := abs_integral_tentFunction_mul_sub_le hK hμ hφi x.property hx (ε := ε)
     fun y hy hyx ↦ (hφδ y hy x hxK (hyx.trans_lt

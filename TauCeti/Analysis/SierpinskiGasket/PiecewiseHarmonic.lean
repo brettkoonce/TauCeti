@@ -26,8 +26,9 @@ Every function `f` on `V_m` has exactly one such extension to the gasket. It is 
 `harmonicExtension m f`: the values on `V_*` are computed level by level with the rule, and the
 values elsewhere are limits along `V_*`. On an attractor `K` of the Sierpiński system it is the
 only function that is continuous on `K`, follows the rule from level `m`, and agrees with `f` on
-`V_m` (`FollowsRuleFrom.eqOn_harmonicExtension_of_isAttractor`). Its values lie between the bounds
-of `f` on `V_m` (`FollowsRuleFrom.mapsTo_of_isAttractor`).
+`V_m` (`FollowsRuleFrom.eqOn_harmonicExtension_of_isAttractor`), and as a function on the plane it
+depends only on the values of `f` on `V_m` (`harmonicExtension_congr`). Its values lie between the
+bounds of `f` on `V_m` (`FollowsRuleFrom.mapsTo_of_isAttractor`).
 
 If `g` follows the rule from level `m`, the level forms satisfy `E_n(u, g) = E_m(u, g)` for every
 `u` and every `n ≥ m` (`FollowsRuleFrom.energyForm_eq`), so the energies of `g` are constant from
@@ -83,13 +84,6 @@ theorem followsRuleFrom_iff {m : ℕ} {g : Plane → ℝ} :
 theorem followsRuleFrom_zero_iff {g : Plane → ℝ} : FollowsRuleFrom 0 g ↔ FollowsRule g := by
   simp [followsRuleFrom_iff, List.length_eq_zero_iff]
 
-/-- Splitting a word after `m` letters splits its map. -/
-private theorem wordMap_take_wordMap_drop (m : ℕ) (w : List (Fin 3)) (x : Plane) :
-    sierpinskiIFS.wordMap (w.take m) (sierpinskiIFS.wordMap (w.drop m) x) =
-      sierpinskiIFS.wordMap w x := by
-  rw [← Function.comp_apply (f := sierpinskiIFS.wordMap _), ← IFS.wordMap_append,
-    List.take_append_drop]
-
 /-- A function follows the rule from level `m` exactly when, in every cell of level at least `m`,
 its value at the midpoint of each side is given by the rule. -/
 theorem followsRuleFrom_iff_forall_le_length {m : ℕ} {g : Plane → ℝ} :
@@ -101,7 +95,7 @@ theorem followsRuleFrom_iff_forall_le_length {m : ℕ} {g : Plane → ℝ} :
   constructor
   · intro h w hw i
     have := followsRule_iff.1 (h (w.take m) (by simpa using hw)) (w.drop m) i
-    simpa only [Function.comp_apply, wordMap_take_wordMap_drop] using this
+    simpa only [Function.comp_apply, IFS.wordMap_take_wordMap_drop] using this
   · refine fun h w hw ↦ followsRule_iff.2 fun u i ↦ ?_
     simpa only [Function.comp_apply, IFS.wordMap_append] using h (w ++ u) (by simp [hw]) i
 
@@ -137,6 +131,9 @@ theorem add (hf : FollowsRuleFrom m f) (hg : FollowsRuleFrom m g) : FollowsRuleF
 `m`. -/
 theorem const_smul (hg : FollowsRuleFrom m g) (c : ℝ) : FollowsRuleFrom m (c • g) :=
   fun w hw ↦ (hg w hw).const_smul c
+
+/-- The negative of a function following the rule from level `m` follows it from level `m`. -/
+theorem neg (hg : FollowsRuleFrom m g) : FollowsRuleFrom m (-g) := fun w hw ↦ (hg w hw).neg
 
 /-- The difference of two functions following the rule from level `m` follows it from level
 `m`. -/
@@ -207,7 +204,7 @@ private theorem abs_wordMap_sub_wordMap_le (hg : FollowsRuleFrom m g) {B : ℝ}
   have hv : (w.drop m).length = k := by simp [hw]
   have h (i : Fin 3) := abs_le.1 (hB _ (hu ▸ wordMap_corner_mem_vertices (w.take m) i))
   have key := (hg _ hu).abs_wordMap_sub_wordMap_le (w.drop m) hx hy
-  simp only [Function.comp_apply, wordMap_take_wordMap_drop, hv] at key
+  simp only [Function.comp_apply, IFS.wordMap_take_wordMap_drop, hv] at key
   refine key.trans (mul_le_mul_of_nonneg_left ?_ (by positivity))
   rw [two_mul, ← sub_neg_eq_add]
   exact sub_le_sub (Finset.sup'_le _ _ fun i _ ↦ (h i).2) (Finset.le_inf' _ _ fun i _ ↦ (h i).1)
@@ -258,44 +255,53 @@ end FollowsRuleFrom
 
 /-! ### The piecewise harmonic extension -/
 
-/-- The `k`-th stage of the extension of the values of `f` on `V_m`: its values on `V_(m+k)` are
-computed from those on `V_m` by `k` applications of the rule. -/
+/-- The stages of the extension of the values of `f` on `V_m`: `f` itself up to level `m`, and
+then the values on `V_(n+1)` are computed from those on `V_n` by the rule. -/
 private def extensionStage (m : ℕ) (f : Plane → ℝ) : ℕ → Plane → ℝ
   | 0 => f
-  | k + 1 => ruleExtension (m + k) (extensionStage m f k)
+  | n + 1 => if m ≤ n then ruleExtension n (extensionStage m f n) else f
 
-private theorem extensionStage_eqOn (m : ℕ) (f : Plane → ℝ) {j k : ℕ} (hjk : j ≤ k) :
-    EqOn (extensionStage m f k) (extensionStage m f j) (vertices (m + j)) := by
-  induction k, hjk using Nat.le_induction with
-  | base => exact fun _ _ ↦ rfl
-  | succ k hk ih =>
-    exact fun x hx ↦ (eqOn_ruleExtension _ _ (monotone_vertices (by lia) hx)).trans (ih hx)
+private theorem extensionStage_succ (f : Plane → ℝ) {m n : ℕ} (h : m ≤ n) :
+    extensionStage m f (n + 1) = ruleExtension n (extensionStage m f n) :=
+  ite_eq_left h
 
-open Classical in
-/-- The values on `V_*` of the extension by the rule of the values of `f` on `V_m`; `0` off
-`V_*`. -/
-private def vertexExtension (m : ℕ) (f : Plane → ℝ) (x : Plane) : ℝ :=
-  if h : ∃ n, x ∈ vertices n then extensionStage m f (Nat.find h) x else 0
+private theorem extensionStage_of_le (f : Plane → ℝ) {m n : ℕ} (h : n ≤ m) :
+    extensionStage m f n = f := by
+  cases n with
+  | zero => rfl
+  | succ n => exact ite_eq_right (by lia)
 
-private theorem vertexExtension_eqOn (m : ℕ) (f : Plane → ℝ) (k : ℕ) :
-    EqOn (vertexExtension m f) (extensionStage m f k) (vertices (m + k)) := by
-  classical
-  intro x hx
-  have h : ∃ n, x ∈ vertices n := ⟨_, hx⟩
-  rw [vertexExtension, dite_eq_left h]
-  rcases le_total (Nat.find h) k with hk | hk
-  · exact (extensionStage_eqOn m f hk (monotone_vertices (by lia) (Nat.find_spec h))).symm
-  · exact extensionStage_eqOn m f hk hx
+private theorem exists_eqOn_extensionStage (m : ℕ) (f : Plane → ℝ) :
+    ∃ g : Plane → ℝ, ∀ n, EqOn g (extensionStage m f n) (vertices n) :=
+  exists_eqOn_vertices fun n ↦ by
+    rcases le_or_gt m n with h | h
+    · rw [extensionStage_succ f h]
+      exact eqOn_ruleExtension _ _
+    · rw [extensionStage_of_le f h, extensionStage_of_le f h.le]
+      exact fun _ _ ↦ rfl
+
+/-- A function whose values on `V_*` are the extension by the rule of the values of `f` on
+`V_m`. -/
+private def vertexExtension (m : ℕ) (f : Plane → ℝ) : Plane → ℝ :=
+  (exists_eqOn_extensionStage m f).choose
+
+private theorem vertexExtension_eqOn (m : ℕ) (f : Plane → ℝ) (n : ℕ) :
+    EqOn (vertexExtension m f) (extensionStage m f n) (vertices n) :=
+  (exists_eqOn_extensionStage m f).choose_spec n
+
+private theorem vertexExtension_eqOn_self (m : ℕ) (f : Plane → ℝ) :
+    EqOn (vertexExtension m f) f (vertices m) := by
+  simpa only [extensionStage_of_le f le_rfl] using vertexExtension_eqOn m f m
 
 private theorem followsRuleFrom_vertexExtension (m : ℕ) (f : Plane → ℝ) :
     FollowsRuleFrom m (vertexExtension m f) := by
   rw [followsRuleFrom_iff_forall_le_length]
   intro w hw i
-  obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le hw
-  obtain ⟨v, rfl⟩ : ∃ v : Fin (m + k) → Fin 3, List.ofFn v = w :=
-    hk ▸ ⟨w.get, List.ofFn_get w⟩
-  have hc (j : Fin 3) := vertexExtension_eqOn m f k (mem_vertices.2 ⟨v, j, rfl⟩)
-  rw [hc, hc, hc, vertexExtension_eqOn m f (k + 1) (wordMap_midpoint_mem_vertices_succ v i)]
+  obtain ⟨n, v, rfl⟩ : ∃ n, ∃ v : Fin n → Fin 3, List.ofFn v = w := ⟨_, w.get, List.ofFn_get w⟩
+  rw [List.length_ofFn] at hw
+  have hc (j : Fin 3) := vertexExtension_eqOn m f n (mem_vertices.2 ⟨v, j, rfl⟩)
+  rw [hc, hc, hc, vertexExtension_eqOn m f (n + 1) (wordMap_midpoint_mem_vertices_succ v i),
+    extensionStage_succ f hw]
   exact ruleExtension_wordMap_midpoint _ v i
 
 /-- **The piecewise harmonic extension** of the values of `f` on `V_m`: on `V_*` its values are
@@ -318,7 +324,17 @@ theorem followsRuleFrom_harmonicExtension (m : ℕ) (f : Plane → ℝ) :
 theorem eqOn_harmonicExtension (m : ℕ) (f : Plane → ℝ) :
     EqOn (harmonicExtension m f) f (vertices m) := fun _ hx ↦
   (harmonicExtension_eqOn_vertexSet m f (vertices_subset_vertexSet m hx)).trans
-    (vertexExtension_eqOn m f 0 hx)
+    (vertexExtension_eqOn_self m f hx)
+
+/-- The piecewise harmonic extension of the values of `f` on `V_m` depends only on these
+values. -/
+theorem harmonicExtension_congr {m : ℕ} {f g : Plane → ℝ} (h : EqOn f g (vertices m)) :
+    harmonicExtension m f = harmonicExtension m g := by
+  have hV : EqOn (vertexExtension m f) (vertexExtension m g) vertexSet :=
+    (followsRuleFrom_vertexExtension m f).eqOn_vertexSet (followsRuleFrom_vertexExtension m g)
+      ((vertexExtension_eqOn_self m f).trans (h.trans (vertexExtension_eqOn_self m g).symm))
+  funext x
+  exact congrArg Filter.lim (Filter.map_congr hV.eventuallyEq_nhdsWithin)
 
 /-- The piecewise harmonic extension is continuous on the gasket. -/
 theorem continuousOn_harmonicExtension {K : Set Plane} (hK : sierpinskiIFS.IsAttractor K) (m : ℕ)

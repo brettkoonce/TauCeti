@@ -8,8 +8,6 @@ module
 public import TauCeti.Analysis.SierpinskiGasket.Measure
 public import TauCeti.Analysis.SierpinskiGasket.PiecewiseHarmonic
 import Mathlib.Analysis.Convex.Integral
-import TauCeti.Algebra.BigOperators.Fin
-import TauCeti.MeasureTheory.Integral.Bochner.Set
 
 /-!
 # The integral of a harmonic function on the Sierpiński gasket
@@ -18,7 +16,7 @@ Let `μ` be the self-similar probability measure on the gasket `K` with weights 
 continuous on `K` that follows the `(2/5, 2/5, 1/5)` rule has as integral against `μ` the mean of
 its three corner values (`FollowsRule.integral_eq`). Indeed both quantities are the averages of
 the corresponding quantities for the restrictions to the three cells of level `1`: for the
-integral this is the invariance of `μ` (`integral_eq_sum_integral_comp_cellMap_div`), and for the
+integral this is the invariance of `μ` (`integral_eq_inv_three_smul_sum_cellMap`), and for the
 mean of the corner values it is the identity that the columns of `∑ᵢ Aᵢ` sum to `3`, where `Aᵢ` are
 the rule matrices. The restrictions oscillate by at most `3/5` of the oscillation of the function,
 so the two quantities agree.
@@ -38,22 +36,6 @@ open Finset MeasureTheory
 namespace TauCeti.SierpinskiGasket
 
 variable {K : Set Plane} {μ : Measure Plane} [IsProbabilityMeasure μ] {g : Plane → ℝ}
-
-/-- A function continuous on the gasket is integrable against its self-similar measure. -/
-private theorem integrable_of_continuousOn (hK : sierpinskiIFS.IsAttractor K)
-    (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) (hc : ContinuousOn g K) :
-    Integrable g μ :=
-  integrable_of_continuousOn_of_measure_compl_eq_zero hK.isCompact
-    ((prob_compl_eq_zero_iff hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)) hc
-
-/-- The integral of a function continuous on the gasket is the average of the integrals of its
-restrictions to the three cells of level `1`. -/
-theorem integral_eq_sum_integral_comp_cellMap_div (hK : sierpinskiIFS.IsAttractor K)
-    (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) (hc : ContinuousOn g K) :
-    ∫ x, g x ∂μ = (∑ i, ∫ x, g (cellMap i x) ∂μ) / 3 := by
-  rw [integral_eq_inv_three_pow_smul_sum hμ 1 (integrable_of_continuousOn hK hμ hc),
-    Fintype.sum_piFinSucc]
-  simp [IFS.wordMap_cons, IFS.wordMap_nil, div_eq_inv_mul]
 
 /-- The mean of the corner values of a function following the rule is the average of the means
 of the corner values of its restrictions to the three cells of level `1`. -/
@@ -79,24 +61,23 @@ private theorem FollowsRule.abs_integral_sub_le (hK : sierpinskiIFS.IsAttractor 
     set b := univ.sup' univ_nonempty (g ∘ corner)
     have hcorner (i : Fin 3) : g (corner i) ∈ Set.Icc a b :=
       ⟨inf'_le (g ∘ corner) (mem_univ i), le_sup' (g ∘ corner) (mem_univ i)⟩
-    have hae : ∀ᵐ x ∂μ, x ∈ K :=
-      (mem_ae_iff_prob_eq_one hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)
-    have hmem : ∀ᵐ x ∂μ, g x ∈ Set.Icc a b := hae.mono fun x hx ↦
+    have hmem : ∀ᵐ x ∂μ, g x ∈ Set.Icc a b := (hK.ae_mem hμ).mono fun x hx ↦
       (followsRuleFrom_zero_iff.2 hg).mapsTo_of_isAttractor hK hc (fun y hy ↦ by
         obtain ⟨i, rfl⟩ := mem_vertices_zero.1 hy
         exact hcorner i) hx
-    have h₁ := (convex_Icc a b).integral_mem isClosed_Icc hmem (integrable_of_continuousOn hK hμ hc)
+    have h₁ := (convex_Icc a b).integral_mem isClosed_Icc hmem (hK.integrable_of_continuousOn hμ hc)
     have h₂ : (∑ i, g (corner i)) / 3 ∈ Set.Icc a b := by
       rw [Fin.sum_univ_three]
       constructor <;> linarith [(hcorner 0).1, (hcorner 0).2, (hcorner 1).1, (hcorner 1).2,
         (hcorner 2).1, (hcorner 2).2]
     simpa [Real.dist_eq] using Real.dist_le_of_mem_Icc h₁ h₂
   | succ n ih =>
-    have hci (i : Fin 3) : ContinuousOn (g ∘ cellMap i) K :=
-      by
+    have hci (i : Fin 3) : ContinuousOn (g ∘ cellMap i) K := by
       simpa using hc.comp (sierpinskiIFS.continuous i).continuousOn (hK.mapsTo i)
-    have hint : ∫ x, g x ∂μ = (∑ i, ∫ x, (g ∘ cellMap i) x ∂μ) / 3 :=
-      integral_eq_sum_integral_comp_cellMap_div hK hμ hc
+    have hint : ∫ x, g x ∂μ = (∑ i, ∫ x, (g ∘ cellMap i) x ∂μ) / 3 := by
+      rw [integral_eq_inv_three_smul_sum_cellMap hμ (hK.integrable_of_continuousOn hμ hc),
+        smul_eq_mul, inv_mul_eq_div]
+      rfl
     have hmean : ∑ i, g (corner i) = (∑ i, ∑ j, (g ∘ cellMap i) (corner j)) / 3 := by
       simp only [Function.comp_apply, hg.sum_sum_cellMap_corner]
       ring

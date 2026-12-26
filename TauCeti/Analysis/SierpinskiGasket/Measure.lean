@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Lp.MeasurableSpace
 public import TauCeti.Analysis.SierpinskiGasket.CellSeparation
 public import TauCeti.Topology.MetricSpace.IteratedFunctionSystem.WordMass
+import TauCeti.Algebra.BigOperators.Fin
 
 /-!
 # The self-similar measure of the Sierpiński gasket
@@ -26,7 +27,8 @@ Instead, no point lies in all three first-level cells
 point, so they overlap in a null set, and every cell `F_w(K)` has mass exactly the product of
 the weights of the letters of `w` (`measure_wordMap_image`). For the weights `1/3` a cell of
 level `m` has mass `3^(-m)` (`measure_wordMap_image_eq_inv_three_pow`), and integrals against
-`μ` split over the cells of level `m` (`integral_eq_inv_three_pow_smul_sum`).
+`μ` split over the cells of level `m` (`integral_eq_inv_three_pow_smul_sum`), in particular over
+the three cells of level `1` (`integral_eq_inv_three_smul_sum_cellMap`).
 
 ## References
 
@@ -90,5 +92,15 @@ theorem integral_eq_inv_three_pow_smul_sum {E : Type*} [NormedAddCommGroup E] [N
       ∑ w : Fin m → Fin 3, ∫ x, g (sierpinskiIFS.wordMap (List.ofFn w) x) ∂μ := by
   rw [hμ.integral_eq_sum m hg, Finset.smul_sum]
   simp [ENNReal.toReal_inv]
+
+omit [IsProbabilityMeasure μ] in
+/-- For the self-similar measure with weights `1/3`, the integral of an integrable function is the
+average of the integrals of its compositions with the three cell maps. -/
+theorem integral_eq_inv_three_smul_sum_cellMap {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) {g : Plane → E}
+    (hg : Integrable g μ) :
+    ∫ x, g x ∂μ = (3 : ℝ)⁻¹ • ∑ i, ∫ x, g (cellMap i x) ∂μ := by
+  rw [integral_eq_inv_three_pow_smul_sum hμ 1 hg, Fintype.sum_piFinSucc]
+  simp [IFS.wordMap_cons, IFS.wordMap_nil]
 
 end TauCeti.SierpinskiGasket

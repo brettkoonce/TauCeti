@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Topology.MetricSpace.IteratedFunctionSystem.CodingMap
+public import Mathlib.MeasureTheory.Function.L1Space.Integrable
 public import Mathlib.Probability.ProductMeasure
 
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metric
@@ -13,6 +14,7 @@ import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.Probability.ProbabilityMassFunction.Constructions
 import TauCeti.MeasureTheory.Integral.Bochner.SMulMeasure
+import TauCeti.MeasureTheory.Integral.Bochner.Set
 import TauCeti.MeasureTheory.Measure.FiniteMeasure.Ext
 import TauCeti.Probability.ProbabilityMassFunction.Finite
 import TauCeti.Probability.ProductMeasure
@@ -48,6 +50,8 @@ The main results are the measure half of Hutchinson's theorem.
   the mass of its thickening by `max rᵢ · δ`, and the thickenings by large `δ` exhaust `X`.
   The weights are arbitrary here; evaluating the invariance equation on `X` shows that they sum
   to `1` (`TauCeti.IFS.IsSelfSimilarMeasure.sum_eq_one`).
+  Hence almost every point lies in the attractor (`TauCeti.IFS.IsAttractor.ae_mem`), and a function
+  continuous on the attractor is integrable (`TauCeti.IFS.IsAttractor.integrable_of_continuousOn`).
   When the image `F i '' K` is disjoint from the other images, a set `A` that meets the attractor
   `K` only inside `F i '' K` has mass `p i * μ.map (F i) A`
   (`TauCeti.IFS.IsAttractor.measure_eq_mul_map_apply`).
@@ -190,6 +194,18 @@ theorem measure_eq_one [IsProbabilityMeasure μ] (hK : F.IsAttractor K)
   tendsto_nhds_unique (tendsto_measure_thickening_of_isClosed ⟨1, one_pos, measure_ne_top μ _⟩
     hK.isCompact.isClosed) (tendsto_const_nhds.congr' (eventually_mem_nhdsWithin.mono
       fun _ hε ↦ (hK.measure_thickening_eq_one hμ hε).symm))
+
+/-- Almost every point, for a self-similar probability measure, lies in the attractor. -/
+theorem ae_mem [IsProbabilityMeasure μ] (hK : F.IsAttractor K)
+    (hμ : F.IsSelfSimilarMeasure p μ) : ∀ᵐ x ∂μ, x ∈ K :=
+  (mem_ae_iff_prob_eq_one hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)
+
+/-- A function continuous on the attractor is integrable against a self-similar probability
+measure. -/
+theorem integrable_of_continuousOn {E : Type*} [NormedAddCommGroup E] [IsProbabilityMeasure μ]
+    (hK : F.IsAttractor K) (hμ : F.IsSelfSimilarMeasure p μ) {g : X → E}
+    (hg : ContinuousOn g K) : Integrable g μ :=
+  integrable_of_continuousOn_of_measure_compl_eq_zero hK.isCompact (hK.ae_mem hμ) hg
 
 /-- **Mass of a set inside one image.** Let `K` be an attractor of `F` and `μ` a self-similar
 probability measure with weights `p`. If the image `F i '' K` is disjoint from the other images

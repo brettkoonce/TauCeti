@@ -188,12 +188,6 @@ theorem exists_wordMap_corner_eq_of_tentFunction_ne_zero (hK : sierpinskiIFS.IsA
     simp [tentFunction_of_ne (hw ▸ wordMap_corner_mem_vertices w i) (hx i)]) hz
   exact h (by simpa using h₀)
 
-/-- The corners are at mutual distance at most `1`. -/
-private theorem dist_corner_le_one (i j : Fin 3) : dist (corner i) (corner j) ≤ 1 := by
-  rw [EuclideanSpace.dist_eq, Fin.sum_univ_two, Real.sqrt_le_one]
-  simp only [corner_apply_zero, corner_apply_one, Real.dist_eq, sq_abs]
-  fin_cases i <;> fin_cases j <;> norm_num [div_pow]
-
 /-- **The support of a tent function.** On the gasket, `ψ_x^m` vanishes at distance more than
 `2^(-m)` from `x`. -/
 theorem dist_le_of_tentFunction_ne_zero (hK : sierpinskiIFS.IsAttractor K) (hy : y ∈ K)
@@ -243,10 +237,10 @@ private theorem integral_tentFunction_succ_cellMap (hK : sierpinskiIFS.IsAttract
     ∫ y, tentFunction (m + 1) (cellMap i a) y ∂μ =
       (∫ y, tentFunction m a y ∂μ + ∑ j ∈ Finset.univ.erase i,
         if a = corner j then ∫ y, tentFunction m (corner i) y ∂μ else 0) / 3 := by
-  have hae : ∀ᵐ y ∂μ, y ∈ K :=
-    (mem_ae_iff_prob_eq_one hK.isCompact.isClosed.measurableSet).2 (hK.measure_eq_one hμ)
-  rw [integral_eq_sum_integral_comp_cellMap_div hK hμ (continuousOn_tentFunction hK _ _),
-    ← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
+  have hae := hK.ae_mem hμ
+  rw [integral_eq_inv_three_smul_sum_cellMap hμ
+      (hK.integrable_of_continuousOn hμ (continuousOn_tentFunction hK _ _)),
+    smul_eq_mul, inv_mul_eq_div, ← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
   congr 2
   · exact integral_congr_ae (hae.mono fun y hy ↦ tentFunction_succ_cellMap hK m i a hy)
   · refine Finset.sum_congr rfl fun j hj ↦ ?_
@@ -258,7 +252,8 @@ private theorem integral_tentFunction_succ_cellMap (hK : sierpinskiIFS.IsAttract
       exact ((cellMap_eq_cellMap_iff (Finset.ne_of_mem_erase hj).symm
         (mem_convexHull_of_mem_vertices ha) (mem_convexHull_of_mem_vertices hb)).1 h.symm).1
 
-/-- The integral of the tent function of a corner at level `m` is `(1/3) 3^(-m)`. -/
+/-- For the self-similar probability measure with weights `1/3`, the tent function of a corner at
+level `m` has integral `(1/3) 3^(-m)`. -/
 theorem integral_tentFunction_corner (hK : sierpinskiIFS.IsAttractor K)
     (hμ : sierpinskiIFS.IsSelfSimilarMeasure (fun _ ↦ 3⁻¹) μ) (m : ℕ) (i : Fin 3) :
     ∫ y, tentFunction m (corner i) y ∂μ = 1 / 3 * (3 ^ m : ℝ)⁻¹ := by

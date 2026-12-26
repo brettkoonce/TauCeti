@@ -6,13 +6,16 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Analysis.InnerProductSpace.PiL2
+public import Mathlib.Analysis.Matrix.MeasurableSpace
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import TauCeti.Probability.RandomPolynomial.ZeroGram
 import Mathlib.Algebra.Order.Star.Real
+import Mathlib.Analysis.Calculus.FDeriv.Measurable
 import Mathlib.Analysis.Calculus.FDeriv.Mul
 import TauCeti.LinearAlgebra.Matrix.DotProduct
 import TauCeti.LinearAlgebra.Matrix.PosDef.Basic
 import TauCeti.LinearAlgebra.Matrix.PosDef.Smul
+import TauCeti.LinearAlgebra.Matrix.Symmetric
 
 /-!
 # The Fubini–Study pull-back for systems of random linear combinations
@@ -30,8 +33,9 @@ functions have the Edelman–Kostlan intensity `π^(-(m+1)/2) Γ((m+1)/2) (det G
 
 Two facts make `G` useful. First, `q(v, v) G` is the covariance matrix of the gradient after linear
 regression on the value; so the value and the gradient are jointly nondegenerate exactly when
-`q(v, v) > 0` and `G` is positive definite. Second, `G` is a projective quantity: it does not change
-when all the `φ i` are multiplied by one function that does not vanish at `t`.
+`q(v, v) > 0` and `G` is positive definite. Second, `G` is a projective quantity: if the `φ i` are
+differentiable at `t`, it does not change when they are all multiplied by one function that is
+differentiable at `t` and does not vanish there.
 
 ## Main definitions
 
@@ -41,12 +45,14 @@ when all the `φ i` are multiplied by one function that does not vanish at `t`.
 
 ## Main results
 
-* `Matrix.IsHermitian.gradientResidualMatrix_transpose_mul_mul`: the residual vectors have Gram
+* `Matrix.IsHermitian.transpose_mul_mul_gradientResidualMatrix`: the residual vectors have Gram
   matrix `q(v, v) G` for the form `q`.
 * `Matrix.PosSemidef.fubiniStudyPullback`: `G` is positive semidefinite if `S` is.
 * `Matrix.IsHermitian.posDef_transpose_mul_mul_gradientValueMatrix_iff`: the covariance matrix of
   gradient and value is positive definite if and only if `q(v, v) > 0` and `G` is positive definite.
-* `Matrix.IsHermitian.fubiniStudyPullback_mul`: `G` is unchanged when the functions are rescaled.
+* `Matrix.IsHermitian.fubiniStudyPullback_mul`: `G` is unchanged when the functions,
+  differentiable at `t`, are multiplied by one function differentiable and nonzero at `t`.
+* `Matrix.measurable_fubiniStudyPullback`: `G` is a measurable function of `t` if the `φ i` are.
 * `Matrix.fubiniStudyPullback_comp_apply_default` and
   `Matrix.PosSemidef.commonZeroIntensity_comp_apply_default`: in one variable `G` is the Gram
   expression `Matrix.zeroGram` divided by `q(v, v)²`, and the intensity is `Matrix.zeroIntensity`.
@@ -81,6 +87,19 @@ theorem gradientValueMatrix_inl (φ : ι → EuclideanSpace ℝ κ → ℝ) (t :
 @[simp]
 theorem gradientValueMatrix_inr (φ : ι → EuclideanSpace ℝ κ → ℝ) (t : EuclideanSpace ℝ κ) (i : ι)
     (u : Unit) : gradientValueMatrix φ t i (.inr u) = φ i t := (rfl)
+
+/-- The gradient columns of the matrix of gradient and value. -/
+theorem col_gradientValueMatrix_inl (φ : ι → EuclideanSpace ℝ κ → ℝ) (t : EuclideanSpace ℝ κ)
+    (j : κ) : (gradientValueMatrix φ t).col (.inl j) =
+      fun i ↦ fderiv ℝ (φ i) t (EuclideanSpace.single j 1) := by
+  ext i
+  rw [Matrix.col_apply, gradientValueMatrix_inl]
+
+/-- The value column of the matrix of gradient and value. -/
+theorem col_gradientValueMatrix_inr (φ : ι → EuclideanSpace ℝ κ → ℝ) (t : EuclideanSpace ℝ κ)
+    (u : Unit) : (gradientValueMatrix φ t).col (.inr u) = (φ · t) := by
+  ext i
+  rw [Matrix.col_apply, gradientValueMatrix_inr]
 
 end TauCeti
 
@@ -128,17 +147,6 @@ theorem gradientResidualMatrix_apply (S : Matrix ι ι ℝ) (φ : ι → Euclide
 
 variable {S : Matrix ι ι ℝ} {φ ψ : ι → EuclideanSpace ℝ κ → ℝ} {t : EuclideanSpace ℝ κ}
 
-/-- The form `q(x, y) = x ⬝ᵥ S *ᵥ y` on the residuals of `x` and `y` after projection along `v`. -/
-private theorem IsSymm.dotProduct_mulVec_sub_smul (hS : S.IsSymm) {v : ι → ℝ}
-    (hq : v ⬝ᵥ S *ᵥ v ≠ 0) (x y : ι → ℝ) :
-    (x - ((v ⬝ᵥ S *ᵥ x) / (v ⬝ᵥ S *ᵥ v)) • v) ⬝ᵥ
-        S *ᵥ (y - ((v ⬝ᵥ S *ᵥ y) / (v ⬝ᵥ S *ᵥ v)) • v) =
-      ((v ⬝ᵥ S *ᵥ v) * (x ⬝ᵥ S *ᵥ y) - (v ⬝ᵥ S *ᵥ x) * (v ⬝ᵥ S *ᵥ y)) / (v ⬝ᵥ S *ᵥ v) := by
-  simp only [mulVec_sub, mulVec_smul, dotProduct_sub, sub_dotProduct, dotProduct_smul,
-    smul_dotProduct, smul_eq_mul, hS.dotProduct_mulVec_comm (x := x) (y := v)]
-  field_simp
-  ring
-
 /-- The columns of the residual matrix, as combinations of the gradient and value vectors. -/
 private theorem col_gradientResidualMatrix (S : Matrix ι ι ℝ) (φ : ι → EuclideanSpace ℝ κ → ℝ)
     (t : EuclideanSpace ℝ κ) (j : κ) :
@@ -159,15 +167,16 @@ theorem dotProduct_mulVec_col_gradientResidualMatrix (hq : (φ · t) ⬝ᵥ S *�
 /-- **The covariance of the gradient residuals.** If `q(v, v) ≠ 0`, the residual vectors of the
 gradient have Gram matrix `q(v, v) G` for the form `q`, where `G` is the pulled-back Fubini–Study
 metric. So `q(v, v) G` is the covariance matrix of the gradient after regression on the value. -/
-theorem IsHermitian.gradientResidualMatrix_transpose_mul_mul (hS : S.IsHermitian)
+theorem IsHermitian.transpose_mul_mul_gradientResidualMatrix (hS : S.IsHermitian)
     (hq : (φ · t) ⬝ᵥ S *ᵥ (φ · t) ≠ 0) :
     (S.gradientResidualMatrix φ t)ᵀ * S * S.gradientResidualMatrix φ t =
       ((φ · t) ⬝ᵥ S *ᵥ (φ · t)) • S.fubiniStudyPullback φ t := by
   ext j k
-  have hsymm : S.IsSymm := hS
+  have hsymm : S.IsSymm := hS.isSymm
   rw [← conjTranspose_eq_transpose_of_trivial, conjTranspose_mul_mul_apply, star_trivial,
-    col_gradientResidualMatrix, col_gradientResidualMatrix, hsymm.dotProduct_mulVec_sub_smul hq,
-    Matrix.smul_apply, fubiniStudyPullback_apply, smul_eq_mul]
+    col_gradientResidualMatrix, col_gradientResidualMatrix,
+    hsymm.sub_smul_dotProduct_mulVec_sub_smul hq, Matrix.smul_apply, fubiniStudyPullback_apply,
+    smul_eq_mul]
   field_simp
 
 /-- The pulled-back Fubini–Study metric is positive semidefinite if the form `q` is. -/
@@ -180,7 +189,7 @@ theorem PosSemidef.fubiniStudyPullback [Finite κ] (hS : S.PosSemidef)
   · convert PosSemidef.zero (n := κ) (R := ℝ)
     ext j k
     simp [fubiniStudyPullback_apply, ← hq]
-  · rw [← posSemidef_smul_iff_of_pos hq, ← hS.isHermitian.gradientResidualMatrix_transpose_mul_mul
+  · rw [← posSemidef_smul_iff_of_pos hq, ← hS.isHermitian.transpose_mul_mul_gradientResidualMatrix
       hq.ne', ← conjTranspose_eq_transpose_of_trivial]
     exact hS.conjTranspose_mul_mul_same _
 
@@ -190,7 +199,7 @@ theorem PosSemidef.fubiniStudyPullback [Finite κ] (hS : S.PosSemidef)
 theorem IsHermitian.posDef_transpose_mul_mul_gradientValueMatrix_iff (hS : S.IsHermitian) :
     ((gradientValueMatrix φ t)ᵀ * S * gradientValueMatrix φ t).PosDef ↔
       0 < (φ · t) ⬝ᵥ S *ᵥ (φ · t) ∧ (S.fubiniStudyPullback φ t).PosDef := by
-  have hsymm : S.IsSymm := hS
+  have hsymm : S.IsSymm := hS.isSymm
   set w : κ → ι → ℝ := fun j i ↦ fderiv ℝ (φ i) t (EuclideanSpace.single j 1) with hw
   set q := (φ · t) ⬝ᵥ S *ᵥ (φ · t) with hqdef
   let A : Matrix κ κ ℝ := of fun j k ↦ w j ⬝ᵥ S *ᵥ w k
@@ -202,11 +211,9 @@ theorem IsHermitian.posDef_transpose_mul_mul_gradientValueMatrix_iff (hS : S.IsH
     ext (j | j) (k | k) <;>
       simp only [conjTranspose_mul_mul_apply, star_trivial, fromBlocks_apply₁₁,
         fromBlocks_apply₁₂, fromBlocks_apply₂₁, fromBlocks_apply₂₂, conjTranspose_apply, A, B, D,
-        of_apply, diagonal_apply_eq]
-    · rfl
-    · exact hsymm.dotProduct_mulVec_comm
-    · rfl
-    · rfl
+        of_apply, diagonal_apply_eq, col_gradientValueMatrix_inl, col_gradientValueMatrix_inr, hw,
+        hqdef]
+    exact hsymm.dotProduct_mulVec_comm
   have hD : D.PosDef ↔ 0 < q := by simp [D]
   rw [hblock]
   by_cases hq : 0 < q
@@ -233,14 +240,15 @@ theorem fubiniStudyPullback_congr (S : Matrix ι ι ℝ) (h : ∀ i, φ i =ᶠ[n
   ext j k
   simp only [fubiniStudyPullback_apply, (h _).fderiv_eq, (h _).eq_of_nhds]
 
-/-- **Projective invariance.** Multiplying all the functions `φ i` by one function `g` with
-`g t ≠ 0` does not change the pulled-back Fubini–Study metric at `t`. -/
+/-- **Projective invariance.** Let the functions `φ i` and `g` be differentiable at `t`, with
+`g t ≠ 0`. Then multiplying all the `φ i` by `g` does not change the pulled-back Fubini–Study metric
+at `t`. -/
 theorem IsHermitian.fubiniStudyPullback_mul [Finite κ] (hS : S.IsHermitian)
     {g : EuclideanSpace ℝ κ → ℝ}
     (hg : DifferentiableAt ℝ g t) (hφ : ∀ i, DifferentiableAt ℝ (φ i) t) (hgt : g t ≠ 0) :
     S.fubiniStudyPullback (fun i x ↦ g x * φ i x) t = S.fubiniStudyPullback φ t := by
   have := Fintype.ofFinite κ
-  have hsymm : S.IsSymm := hS
+  have hsymm : S.IsSymm := hS.isSymm
   ext j k
   have hv : (fun i ↦ g t * φ i t) = g t • (φ · t) := by ext; simp
   have hw (j : κ) : (fun i ↦ fderiv ℝ (fun x ↦ g x * φ i x) t (EuclideanSpace.single j 1)) =
@@ -258,6 +266,17 @@ theorem IsHermitian.fubiniStudyPullback_mul [Finite κ] (hS : S.IsHermitian)
   · simp [hq]
   · field_simp
     ring
+
+/-! ### Measurability -/
+
+/-- The pulled-back Fubini–Study metric of measurable functions is a measurable function of the
+point. -/
+theorem measurable_fubiniStudyPullback [Finite κ] (S : Matrix ι ι ℝ)
+    (hφ : ∀ i, Measurable (φ i)) : Measurable (S.fubiniStudyPullback φ) := by
+  have := Fintype.ofFinite κ
+  refine Matrix.measurable_iff.2 fun j k ↦ ?_
+  simp only [fubiniStudyPullback_apply, dotProduct, mulVec]
+  fun_prop
 
 /-! ### The intensity of common zeros -/
 

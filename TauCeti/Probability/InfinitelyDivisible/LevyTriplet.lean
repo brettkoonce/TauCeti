@@ -32,6 +32,8 @@ the triplet of the law at time `c` of a Lévy process whose law at time `1` has 
 * `TauCeti.LevyTriplet.measure_abs_ge_lt_top`: `ν {x | r ≤ |x|} < ∞` for `r > 0`, so that
   `T.restrict {x | r ≤ |x|}` has a finite Lévy measure
   (`TauCeti.LevyTriplet.isFiniteMeasure_restrict_levyMeasure`).
+* `TauCeti.LevyTriplet.measure_lt_top_of_eventually_notMem`: `ν A < ∞` for every set `A` bounded
+  away from `0`.
 * `TauCeti.LevyTriplet.tendsto_measureReal_abs_gt_atTop`: `ν {x | r < |x|} → 0` as `r → ∞`.
 * `TauCeti.LevyTriplet.levyMeasure_eq_of_measureReal_eq`: a Lévy measure is determined by its
   masses on the rays `(x, ∞)` and `(-∞, -x)`, `x > 0`.
@@ -119,6 +121,14 @@ theorem measure_abs_ge_lt_top (T : LevyTriplet) {r : ℝ} (hr : 0 < r) :
 theorem measure_abs_gt_lt_top (T : LevyTriplet) {r : ℝ} (hr : 0 < r) :
     T.levyMeasure {x | r < |x|} < ∞ :=
   (measure_mono fun _ hx ↦ (Set.mem_ofPred.1 hx).le).trans_lt (T.measure_abs_ge_lt_top hr)
+
+/-- A Lévy measure gives finite mass to every set bounded away from `0`. -/
+theorem measure_lt_top_of_eventually_notMem (T : LevyTriplet) {A : Set ℝ}
+    (hA : ∀ᶠ r in 𝓝 0, r ∉ A) : T.levyMeasure A < ∞ := by
+  obtain ⟨ε, hε, hεA⟩ := Metric.eventually_nhds_iff.1 hA
+  refine (measure_mono fun r hr ↦ Set.mem_ofPred.2 (not_lt.1 fun h ↦ ?_)).trans_lt
+    (T.measure_abs_ge_lt_top hε)
+  exact hεA (by rwa [Real.dist_0_eq_abs]) hr
 
 /-- A Lévy measure gives finite mass to `(r, ∞)` for every `r > 0`. -/
 theorem measure_Ioi_lt_top (T : LevyTriplet) {r : ℝ} (hr : 0 < r) :

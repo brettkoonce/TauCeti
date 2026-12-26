@@ -16,18 +16,14 @@ import TauCeti.Topology.Order.Cadlag.Jumps
 
 Let `G` vanish on a ball around `0`. For a càdlàg path `x : ℝ≥0 → E` the sum
 `∑_{a < s ≤ b} G(x s - x (s-))` over the jumps in a window `(a, b]` is a finite sum. This file
-proves two facts about it for a Borel function `G`.
+proves that for a Borel function `G` it is a measurable function of the window `s ↦ x s - x a`,
+`s ∈ [a, b]`, of the path, the same function for every càdlàg path
+(`TauCeti.exists_stronglyMeasurable_finsum_mem_jump_eq`). So for a process with independent
+increments, the sums over the jumps in disjoint windows are independent.
 
-* The sum passes to pointwise limits in `G`, if the functions vanish on a common ball
-  (`IsCadlag.tendsto_finsum_mem_jump`).
-* The sum is a measurable function of the window `s ↦ x s - x a`, `s ∈ [a, b]`, of the path, the
-  same function for every càdlàg path
-  (`TauCeti.exists_stronglyMeasurable_finsum_mem_jump_eq`). So for a process with independent
-  increments, the sums over the jumps in disjoint windows are independent.
-
-For a continuous `G` the second fact holds because the sum is the limit of the sums of `G` over the
-increments along uniform grids (`IsCadlag.tendsto_sum_grid`). Pointwise limits carry it to every
-Borel `G`.
+For a continuous `G` this holds because the sum is the limit of the sums of `G` over the increments
+along uniform grids (`IsCadlag.tendsto_sum_grid`). The sum passes to pointwise limits in `G`
+(`IsCadlag.tendsto_finsum_mem_jump`), which gives the result for every Borel `G`.
 -/
 
 public section
@@ -35,32 +31,10 @@ public section
 open Filter Function MeasureTheory Set
 open scoped NNReal Topology
 
-variable {E F : Type*} [NormedAddCommGroup E] [NormedAddCommGroup F]
-
-/-- Sums over the jumps of a càdlàg path in a window pass to the pointwise limit of functions
-which vanish on a common ball around `0`: they are sums over the same finite set of jumps. -/
-theorem IsCadlag.tendsto_finsum_mem_jump {x : ℝ≥0 → E} (hx : IsCadlag x) {ι : Type*}
-    {l : Filter ι} {G : ι → E → F} {g : E → F} {ε : ℝ} (hε : 0 < ε)
-    (hG0 : ∀ i y, ‖y‖ < ε → G i y = 0) (hg0 : ∀ y, ‖y‖ < ε → g y = 0)
-    (hlim : ∀ y, Tendsto (G · y) l (𝓝 (g y))) (a b : ℝ≥0) :
-    Tendsto (fun i ↦ ∑ᶠ s ∈ Ioc a b, G i (x s - leftLim x s)) l
-      (𝓝 (∑ᶠ s ∈ Ioc a b, g (x s - leftLim x s))) := by
-  -- Only the finitely many jumps larger than `ε / 2` contribute.
-  have hfin := (hx.finite_setOf_dist_leftLim_gt (half_pos hε) b).inter_of_left (Ioi a)
-  have hsum (f : E → F) (hf : ∀ y, ‖y‖ < ε → f y = 0) :
-      ∑ᶠ s ∈ Ioc a b, f (x s - leftLim x s) = ∑ s ∈ hfin.toFinset, f (x s - leftLim x s) := by
-    refine finsum_mem_eq_sum_of_subset _ (fun s hs ↦ hfin.mem_toFinset.2 ⟨⟨hs.1.2, ?_⟩, hs.1.1⟩)
-      fun s hs ↦ ?_
-    · rw [dist_eq_norm']
-      exact (half_lt_self hε).trans_le (not_lt.1 fun h ↦ hs.2 (hf _ h))
-    · have h := hfin.mem_toFinset.1 hs
-      exact ⟨h.2, h.1.1⟩
-  simp only [hsum _ (hG0 _), hsum g hg0]
-  exact tendsto_finsetSum _ fun s _ ↦ hlim _
-
 namespace TauCeti
 
-variable [MeasurableSpace E] [BorelSpace E] [SecondCountableTopology E] [CompleteSpace F]
+variable {E F : Type*} [NormedAddCommGroup E] [NormedAddCommGroup F] [MeasurableSpace E]
+  [BorelSpace E] [SecondCountableTopology E] [CompleteSpace F]
 
 /-- The continuous case of `exists_stronglyMeasurable_finsum_mem_jump_eq`: the sum over the jumps
 is the limit of the sums over the increments along uniform grids. -/
@@ -102,18 +76,16 @@ theorem exists_stronglyMeasurable_finsum_mem_jump_eq [NormedSpace ℝ F] {G : E 
       (hy : ‖y‖ < ε / 2) : f y = 0 :=
     hf (mem_closedBall_zero_iff.2 hy.le)
   refine hG.induction_continuous_tendsto_of_eqOn_zero (K := Metric.closedBall 0 (ε / 2))
-    (U := Metric.ball 0 ε) Metric.isClosed_closedBall Metric.isOpen_ball
-    (Metric.closedBall_subset_ball (half_lt_self hε))
+    Metric.isClosed_closedBall
     (motive := fun f ↦ ∃ Φ : (Icc a b → E) → F, StronglyMeasurable Φ ∧ ∀ x : ℝ≥0 → E, IsCadlag x →
       ∑ᶠ s ∈ Ioc a b, f (x s - leftLim x s) = Φ fun s ↦ x s - x a)
     (fun f hf hf0 ↦ exists_stronglyMeasurable_finsum_mem_jump_eq_of_continuous hf (half_pos hε)
       (hball f hf0) hab)
-    (fun f g _ hf0 hlim ih ↦ ?_) fun y hy ↦ hG0 y (mem_ball_zero_iff.1 hy)
-  have hg0 : EqOn g 0 (Metric.closedBall 0 (ε / 2)) := fun y hy ↦
-    tendsto_nhds_unique (hlim y) (tendsto_const_nhds.congr fun n ↦ (hf0 n hy).symm)
+    (fun f g _ hf0 hlim ih ↦ ?_) fun y hy ↦
+      hG0 y ((mem_closedBall_zero_iff.1 hy).trans_lt (half_lt_self hε))
   choose Φ hΦ hΦeq using ih
   refine ⟨fun y ↦ limUnder atTop (Φ · y), .limUnder hΦ, fun x hx ↦ ?_⟩
-  exact ((hx.tendsto_finsum_mem_jump (half_pos hε) (fun n ↦ hball _ (hf0 n)) (hball g hg0) hlim
-    a b).congr fun n ↦ hΦeq n x hx).limUnder_eq.symm
+  exact ((hx.tendsto_finsum_mem_jump (half_pos hε) (fun n ↦ hball _ (hf0 n)) hlim a b).congr
+    fun n ↦ hΦeq n x hx).limUnder_eq.symm
 
 end TauCeti

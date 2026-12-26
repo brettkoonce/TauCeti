@@ -7,7 +7,6 @@ module
 
 public import Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic
 public import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
-import Mathlib.Topology.UrysohnsLemma
 import TauCeti.MeasureTheory.Function.StronglyMeasurable.MonotoneClass
 
 /-!
@@ -15,9 +14,11 @@ import TauCeti.MeasureTheory.Function.StronglyMeasurable.MonotoneClass
 
 Let `α` be a space whose closed sets are approximated from outside by continuous functions, for
 instance a pseudometrizable space, with its Borel σ-algebra, and let `E` be a real normed space.
-The strongly measurable functions `α → E` are the smallest class of functions which contains the
-continuous functions and is stable under pointwise limits of sequences: this is the theorem of
-Lebesgue and Hausdorff that every Borel function belongs to some Baire class.
+Suppose that `α` or `E` is second countable, so that continuous functions `α → E` are strongly
+measurable. Then the strongly measurable functions `α → E` are the smallest class of functions which
+contains the continuous functions and is stable under pointwise limits of sequences: this is the
+theorem of Lebesgue and Hausdorff that every strongly measurable function belongs to some Baire
+class.
 
 It is stated as an induction principle
 (`MeasureTheory.StronglyMeasurable.induction_continuous_tendsto`): a property of functions which
@@ -27,7 +28,7 @@ measurable functions holds for every strongly measurable function. Unlike
 be stable under sums, so the principle applies to identities which are not linear in the function,
 such as formulas for `𝔼 exp(∫ f dN)`. The version
 `MeasureTheory.StronglyMeasurable.induction_continuous_tendsto_of_eqOn_zero` keeps all the functions
-involved zero on a closed set, when the given function vanishes on an open set around it.
+involved zero on a closed set, when the given function vanishes there.
 
 ## References
 
@@ -99,31 +100,37 @@ theorem induction_continuous_tendsto [SecondCountableTopologyEither α E]
     exact ⟨stronglyMeasurable_of_tendsto atTop (fun n ↦ (ih n).1) (tendsto_pi_nhds.2 hlim),
       tendsto f g (fun n ↦ (ih n).1) hlim fun n ↦ (ih n).2⟩
 
-/-- **Induction principle for Borel functions which vanish on an open set.** Let `G : α → E` be
-strongly measurable and vanish on an open set `U`, and let `K ⊆ U` be closed. A property which
-holds for the continuous functions vanishing on `K`, and which passes to the pointwise limit of
-every sequence of strongly measurable functions vanishing on `K`, holds for `G`. -/
-theorem induction_continuous_tendsto_of_eqOn_zero [NormalSpace α]
-    [SecondCountableTopologyEither α E] {motive : (α → E) → Prop} {K U : Set α} (hK : IsClosed K)
-    (hU : IsOpen U) (hKU : K ⊆ U)
+/-- **Induction principle for Borel functions which vanish on a closed set.** Let `G : α → E` be
+strongly measurable and vanish on a closed set `K`. A property which holds for the continuous
+functions vanishing on `K`, and which passes to the pointwise limit of every sequence of strongly
+measurable functions vanishing on `K`, holds for `G`. -/
+theorem induction_continuous_tendsto_of_eqOn_zero [SecondCountableTopologyEither α E]
+    {motive : (α → E) → Prop} {K : Set α} (hK : IsClosed K)
     (continuous : ∀ f : α → E, Continuous f → EqOn f 0 K → motive f)
     (tendsto : ∀ (f : ℕ → α → E) (g : α → E), (∀ n, StronglyMeasurable (f n)) →
       (∀ n, EqOn (f n) 0 K) → (∀ x, Tendsto (f · x) atTop (𝓝 (g x))) → (∀ n, motive (f n)) →
       motive g)
-    {G : α → E} (hG : StronglyMeasurable G) (hG0 : EqOn G 0 U) : motive G := by
-  -- Apply the principle to `f ↦ χ f`, where the continuous `χ` is `0` on `K` and `1` off `U`.
-  obtain ⟨χ, hχ0, hχ1, -⟩ := exists_continuous_zero_one_of_isClosed hK hU.isClosed_compl
-    (disjoint_compl_right_iff_subset.2 hKU)
-  have hvan (f : α → E) : EqOn (fun x ↦ χ x • f x) 0 K := fun x hx ↦ by simp [hχ0 hx]
-  have h : motive fun x ↦ χ x • G x :=
-    induction_continuous_tendsto (motive := fun f ↦ motive fun x ↦ χ x • f x)
-      (fun f hf ↦ continuous _ (χ.continuous.smul hf) (hvan f))
-      (fun f g hf hlim ih ↦ tendsto _ _
-        (fun n ↦ χ.continuous.stronglyMeasurable.smul (hf n)) (fun n ↦ hvan (f n))
-        (fun x ↦ (hlim x).const_smul _) ih) hG
-  convert h using 2 with x
-  by_cases hx : x ∈ U
-  · simp [hG0 hx]
-  · simp [hχ1 hx]
+    {G : α → E} (hG : StronglyMeasurable G) (hG0 : EqOn G 0 K) : motive G := by
+  -- Apply the principle to `f ↦ 1_{Kᶜ} f`.
+  have hvan (f : α → E) : EqOn (Kᶜ.indicator f) 0 K := fun x hx ↦ by simp [hx]
+  have h : motive (Kᶜ.indicator G) := by
+    refine induction_continuous_tendsto (motive := fun f ↦ motive (Kᶜ.indicator f))
+      (fun f hf ↦ ?_) (fun f g hf hlim ih ↦ tendsto _ _
+        (fun n ↦ (hf n).indicator hK.measurableSet.compl) (fun n ↦ hvan (f n)) (fun x ↦ ?_) ih) hG
+    · -- For a continuous `f`, `1_{Kᶜ} f` is the limit of the continuous functions `(1 - χ n) f`,
+      -- where `χ n` is continuous, equal to `1` on `K`, and tends to `1_K`.
+      have hc (n : ℕ) : Continuous fun x ↦ (1 - (hK.apprSeq n x : ℝ)) • f x := by fun_prop
+      have h0 (n : ℕ) : EqOn (fun x ↦ (1 - (hK.apprSeq n x : ℝ)) • f x) 0 K := fun x hx ↦ by
+        simp [HasOuterApproxClosed.apprSeq_apply_eq_one hK n hx]
+      refine tendsto _ _ (fun n ↦ (hc n).stronglyMeasurable) h0 (fun x ↦ ?_)
+        fun n ↦ continuous _ (hc n) (h0 n)
+      have h := ((NNReal.tendsto_coe.2 (tendsto_pi_nhds.1
+        (HasOuterApproxClosed.tendsto_apprSeq hK) x)).const_sub 1).smul_const (f x)
+      by_cases hx : x ∈ K <;> simpa [hx] using h
+    · by_cases hx : x ∈ K
+      · simp [hx]
+      · simpa [hx] using hlim x
+  have hsupp : Function.support G ⊆ Kᶜ := fun x hx hxK ↦ hx (hG0 hxK)
+  rwa [indicator_eq_self.2 hsupp] at h
 
 end MeasureTheory.StronglyMeasurable

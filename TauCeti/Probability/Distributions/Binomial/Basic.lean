@@ -32,6 +32,7 @@ characterization of Mathlib's binomial measure.  The native law remains
 * `TauCeti.Probability.continuous_integral_binomial` and
   `TauCeti.Probability.integrable_integral_binomial` prove continuity and finite-measure
   integrability of parameter-dependent binomial expectations;
+* `TauCeti.Probability.integral_natCast_binomial` computes the mean `p n` on the native carrier;
 * `TauCeti.Probability.variance_id_map_cast_binomial` computes the variance of the cast law;
 * `TauCeti.Probability.integral_sq_id_map_cast_binomial` computes its second raw moment;
 * `TauCeti.Probability.integrableExpSet_binomial` and
@@ -293,7 +294,13 @@ theorem map_sum_range_infinitePi_bernoulliMeasure (p : unitInterval) (n : ℕ) :
     (measurePreserving_eval_infinitePi (fun _ : ℕ ↦ Ber((1 : ℕ), 0, p)) i).hasLaw
   simpa only [Fintype.card_fin, Fin.sum_univ_eq_sum_range] using hlaw.map_eq
 
-/-! ### Variance -/
+/-! ### Mean and variance -/
+
+/-- The mean of the binomial law on `ℕ`: `∫ k, k ∂Bin(n, p) = p n`. -/
+@[simp]
+theorem integral_natCast_binomial (n : ℕ) (p : unitInterval) :
+    ∫ k, (k : ℝ) ∂Bin(n, p) = p * n :=
+  integral_of_hasLaw_binomial (hasLaw_map (by fun_prop))
 
 /-- The variance of the real-valued binomial measure itself. -/
 theorem variance_id_map_cast_binomial (n : ℕ) (p : unitInterval) :

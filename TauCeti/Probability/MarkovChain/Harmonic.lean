@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Probability.Kernel.Lazy
 public import TauCeti.Probability.MarkovChain.MarkovProperty
 public import Mathlib.Probability.Kernel.Irreducible
 public import Mathlib.Probability.Martingale.Convergence
@@ -58,6 +59,9 @@ of the shift.
   for the converse, as the identity kernel shows: its invariant σ-algebra is trivial
   (`ProbabilityTheory.Kernel.markovChainLaw_id_eq_zero_or_eq_one`), but it does not have the
   Liouville property (`ProbabilityTheory.Kernel.not_hasLiouvilleProperty_id`).
+* A kernel and its lazy version `lazyKernel κ` have the same measurable harmonic functions
+  (`ProbabilityTheory.Kernel.isHarmonic_lazyKernel_iff`), so one has the Liouville property exactly
+  when the other does (`ProbabilityTheory.Kernel.hasLiouvilleProperty_lazyKernel_iff`).
 
 ## References
 
@@ -127,6 +131,29 @@ theorem IsHarmonic.neg (hu : κ.IsHarmonic u) : κ.IsHarmonic (-u) :=
 /-- A scalar multiple of a harmonic function is harmonic. -/
 theorem IsHarmonic.const_smul (hu : κ.IsHarmonic u) (c : ℝ) : κ.IsHarmonic (c • u) :=
   fun x => by simp only [Pi.smul_apply, integral_smul, ← hu x]
+
+/-- **A kernel and its lazy version have the same measurable harmonic functions**: averaging `u`
+with its one-step mean gives `u` back exactly when the one-step mean is `u`. -/
+@[simp]
+theorem isHarmonic_lazyKernel_iff (hu : Measurable u) :
+    (lazyKernel κ).IsHarmonic u ↔ κ.IsHarmonic u := by
+  simp only [isHarmonic_iff]
+  refine forall_congr' fun x => ?_
+  have hd : Integrable u (Measure.dirac x) := integrable_dirac' hu.stronglyMeasurable (by simp)
+  rw [lazyKernel_apply, integral_smul_measure]
+  by_cases hi : Integrable u (κ x)
+  · rw [integral_add_measure hd hi, integral_dirac' _ _ hu.stronglyMeasurable]
+    simp only [ENNReal.toReal_inv, ENNReal.toReal_ofNat, smul_eq_mul]
+    constructor <;> intro h <;> linarith
+  · -- Where `u` is not integrable, both conditions read `u x = 0`.
+    rw [integral_undef hi, integral_undef fun h => hi (integrable_add_measure.1 h).2, smul_zero]
+
+/-- A kernel has the Liouville property exactly when its lazy version does. -/
+@[simp]
+theorem hasLiouvilleProperty_lazyKernel_iff :
+    (lazyKernel κ).HasLiouvilleProperty ↔ κ.HasLiouvilleProperty := by
+  simp only [hasLiouvilleProperty_iff]
+  exact forall₃_congr fun _ hu _ => by rw [isHarmonic_lazyKernel_iff hu]
 
 /-- A measurable harmonic function, integrable for every `n`-step law from a state `x`, is its own
 average `n` steps ahead from `x`. -/

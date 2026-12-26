@@ -8,7 +8,8 @@ module
 public import TauCeti.Probability.Kernel.Lazy
 public import TauCeti.Probability.MarkovChain.Harmonic
 public import Mathlib.MeasureTheory.Measure.TotalVariation.Defs
-import Mathlib.MeasureTheory.Function.SpecialFunctions.Arctan
+import Mathlib.Analysis.SpecialFunctions.Sigmoid
+import Mathlib.MeasureTheory.Constructions.UnitInterval
 import TauCeti.Probability.MarkovChain.Lazy
 
 /-!
@@ -32,10 +33,11 @@ the Markov property `Λ n y = 𝔼_y (F n)` satisfies `Λ n = ∫ Λ (n + 1) dκ
 satisfies `u (X n) → f` almost surely by Lévy's upward theorem. So `f` agrees almost surely with
 the invariant function `limsup u (X n)`.
 
-The lazy version `lazyKernel κ` of a kernel has the same harmonic functions as `κ`, so it has the
-Liouville property exactly when `κ` does. For an irreducible `κ` the Liouville property of `κ` is
-therefore read off from the tail σ-algebra of the lazy chain, whereas the tail σ-algebra of `κ`
-itself need not be trivial.
+The lazy version `lazyKernel κ` of a kernel has the same measurable harmonic functions as `κ`, so it
+has the Liouville property exactly when `κ` does
+(`ProbabilityTheory.Kernel.hasLiouvilleProperty_lazyKernel_iff`). For an irreducible `κ` the
+Liouville property of `κ` is therefore read off from the tail σ-algebra of the lazy chain, whereas
+the tail σ-algebra of `κ` itself need not be trivial.
 
 ## Main results
 
@@ -50,9 +52,6 @@ All declarations are in the namespace `ProbabilityTheory.Kernel`.
   exactly when the invariant σ-algebra is.
 * `hasLiouvilleProperty_iff_pathTail_trivial_of_tendsto_tvDist`: for an irreducible kernel whose
   consecutive laws merge, the Liouville property holds exactly when the tail σ-algebra is trivial.
-* `isHarmonic_lazyKernel_iff`, `hasLiouvilleProperty_lazyKernel_iff`: `κ` and its lazy version have
-  the same measurable harmonic functions, and one has the Liouville property exactly when the other
-  does.
 * `hasLiouvilleProperty_iff_pathTail_lazyKernel_trivial`: an irreducible kernel has the Liouville
   property exactly when the tail σ-algebra of its lazy version is trivial.
 
@@ -143,12 +142,11 @@ theorem exists_measurable_invariants_ae_eq_of_tendsto_tvDist
     exact @MeasurableSet.empty _ (MeasurableSpace.invariants (shift α))
   have : Nonempty β := ⟨f ω₀⟩
   -- Embed `β` measurably into a bounded interval, and pull the invariant function back.
-  obtain ⟨e, he⟩ := exists_measurableEmbedding_real β
-  have hφ : MeasurableEmbedding (Real.arctan ∘ e) :=
-    (Real.continuous_arctan.measurableEmbedding Real.arctan_injective).comp he
+  have hφ := unitInterval.measurableEmbedding_subtypeVal.comp
+    (measurableEmbedding_sigmoid_comp_embeddingReal β)
   obtain ⟨g, hg, hfg⟩ := exists_measurable_invariants_ae_eq_of_tendsto_tvDist_of_bounded hκ
-    (hφ.measurable.comp hf) (C := Real.pi / 2) fun ω =>
-      abs_le.2 ⟨(Real.neg_pi_div_two_lt_arctan _).le, (Real.arctan_lt_pi_div_two _).le⟩
+    (hφ.measurable.comp hf) (C := 1) fun _ =>
+      (abs_of_nonneg (unitInterval.nonneg _)).trans_le (unitInterval.le_one _)
   refine ⟨hφ.invFun ∘ g, fun _ hs => hg (hφ.measurable_invFun hs), fun ν => ?_⟩
   filter_upwards [hfg ν] with ω hω
   rw [Function.comp_apply, ← hω, Function.comp_apply, hφ.leftInverse_invFun]
@@ -208,29 +206,6 @@ theorem hasLiouvilleProperty_iff_pathTail_trivial_of_tendsto_tvDist
 end Tail
 
 section LazyKernel
-
-/-- **A kernel and its lazy version have the same measurable harmonic functions**: averaging `u`
-with its one-step mean gives `u` back exactly when the one-step mean is `u`. -/
-@[simp]
-theorem isHarmonic_lazyKernel_iff {u : α → ℝ} (hu : Measurable u) :
-    (lazyKernel κ).IsHarmonic u ↔ κ.IsHarmonic u := by
-  simp only [isHarmonic_iff]
-  refine forall_congr' fun x => ?_
-  have hd : Integrable u (Measure.dirac x) := integrable_dirac' hu.stronglyMeasurable (by simp)
-  rw [lazyKernel_apply, integral_smul_measure]
-  by_cases hi : Integrable u (κ x)
-  · rw [integral_add_measure hd hi, integral_dirac' _ _ hu.stronglyMeasurable]
-    simp only [ENNReal.toReal_inv, ENNReal.toReal_ofNat, smul_eq_mul]
-    constructor <;> intro h <;> linarith
-  · -- Where `u` is not integrable, both conditions read `u x = 0`.
-    rw [integral_undef hi, integral_undef fun h => hi (integrable_add_measure.1 h).2, smul_zero]
-
-/-- A kernel has the Liouville property exactly when its lazy version does. -/
-@[simp]
-theorem hasLiouvilleProperty_lazyKernel_iff :
-    (lazyKernel κ).HasLiouvilleProperty ↔ κ.HasLiouvilleProperty := by
-  simp only [hasLiouvilleProperty_iff]
-  exact forall₃_congr fun _ hu _ => by rw [isHarmonic_lazyKernel_iff hu]
 
 /-- **The Liouville property is triviality of the lazy tail.** If the Markov kernel `κ` is
 irreducible with respect to the counting measure and `o` is any state, then `κ` has the Liouville

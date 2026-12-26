@@ -95,15 +95,19 @@ theorem pathTail_eq_iInf_comap_shift_iterate :
   exact iInf_congr fun n => tailFamily_coord_eq_comap_shift_iterate n
 
 /-- **Tail functions are functions of every future.** A function `f` on path space with values in
-a nonempty standard Borel space is measurable for the tail σ-algebra exactly when, for every `n`,
-it is a measurable function `F n` of the path seen from time `n`. -/
+a standard Borel space is measurable for the tail σ-algebra exactly when, for every `n`, it is a
+measurable function `F n` of the path seen from time `n`. -/
 theorem measurable_pathTail_iff_exists_comp_shift_iterate_eq {β : Type*} [MeasurableSpace β]
-    [StandardBorelSpace β] [Nonempty β] {f : (ℕ → α) → β} :
+    [StandardBorelSpace β] {f : (ℕ → α) → β} :
     Measurable[pathTail α] f ↔
       ∃ F : ℕ → (ℕ → α) → β, (∀ n, Measurable (F n)) ∧ ∀ n, F n ∘ (shift α)^[n] = f := by
   rw [pathTail_eq_iInf_comap_shift_iterate]
   refine ⟨fun hf => ?_, fun ⟨F, hF, hFf⟩ s hs => ?_⟩
-  · choose F hF hFf using fun n =>
+  · rcases isEmpty_or_nonempty β with _ | _
+    · -- A function into an empty space has an empty domain.
+      exact ⟨fun _ => f, fun _ => measurable_of_empty_codomain f,
+        fun _ => funext fun ω => isEmptyElim (f ω)⟩
+    choose F hF hFf using fun n =>
       (hf.mono (iInf_le _ n) le_rfl).exists_eq_measurable_comp (f := (shift α)^[n])
     exact ⟨F, hF, fun n => (hFf n).symm⟩
   · rw [MeasurableSpace.measurableSet_iInf]

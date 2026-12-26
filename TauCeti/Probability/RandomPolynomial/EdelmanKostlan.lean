@@ -8,9 +8,10 @@ module
 public import Mathlib.Data.Set.Card
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import TauCeti.Probability.RandomPolynomial.ZeroGram
-import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence
+import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import TauCeti.Analysis.Matrix.PosSemidef.Basic
 import TauCeti.MeasureTheory.MeasurableSpace.Projection
+import TauCeti.Probability.Distributions.Gaussian.Conditional.CoordinateResidual
 import TauCeti.Probability.Distributions.Gaussian.Multivariate
 import TauCeti.Probability.RandomField.Excursion.KacRice.IndependentLevel
 
@@ -19,7 +20,8 @@ import TauCeti.Probability.RandomField.Excursion.KacRice.IndependentLevel
 
 Let `a` be a centred Gaussian vector with covariance matrix `S`, and let `φ i` be differentiable
 real functions. The mean number of zeros of the random linear combination `t ↦ ∑ i, a i * φ i t` in
-a Borel set `B` is the integral over `B` of the zero intensity
+a Borel set `B` on which its variance `q(v,v)` is positive is the integral over `B` of the zero
+intensity
 
 `Matrix.zeroIntensity S φ t = (q(v,v) q(w,w) - q(v,w)²)^{1/2} / (π q(v,v))`,
 
@@ -29,8 +31,9 @@ The number of zeros is counted without multiplicity.
 The proof does not condition on the value of the random function. Near a point where the value has
 nonzero covariance with some coefficient `a k`, all functions can be rescaled so that this
 covariance is constant. The random function is then the sum of `a k` and a function of the residual
-of `a` on `a k`, which is independent of `a k`, and the Kac–Rice formula at an independent level
-(`TauCeti.lintegral_encard_add_eq_zero_of_hasLaw_gaussianReal`) applies. This needs no regularity
+of `a` on `a k` (`EuclideanSpace.gaussianCoordResidual`), which is independent of `a k`, and the
+Kac–Rice formula at an independent level
+(`TauCeti.lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal`) applies. This needs no regularity
 beyond differentiability, and `S` may be singular.
 
 ## Main results
@@ -45,7 +48,7 @@ beyond differentiability, and `S` may be singular.
 
 public section
 
-open Function MeasureTheory ProbabilityTheory Set
+open EuclideanSpace Function MeasureTheory ProbabilityTheory Set
 open scoped ENNReal Matrix RealInnerProductSpace Topology
 
 namespace TauCeti
@@ -53,94 +56,22 @@ namespace TauCeti
 variable {Ω ι : Type*} [MeasurableSpace Ω] {P : Measure Ω} [Fintype ι] {S : Matrix ι ι ℝ}
   {a : Ω → EuclideanSpace ℝ ι}
 
-private theorem dotProduct_col (hS : S.IsHermitian) (k : ι) (y : ι → ℝ) :
-    y ⬝ᵥ S.col k = (S *ᵥ y) k := by
-  rw [dotProduct_comm, ← Matrix.row_transpose, hS.isSymm.eq]
-  rfl
-
 private theorem mulVec_mul_add_mul_apply (S : Matrix ι ι ℝ) (c d : ℝ) (y z : ι → ℝ) (k : ι) :
     (S *ᵥ fun i ↦ c * y i + d * z i) k = c * (S *ᵥ y) k + d * (S *ᵥ z) k := by
-  change (S *ᵥ (c • y + d • z)) k = _
-  simp [Matrix.mulVec_add, Matrix.mulVec_smul]
+  have h : (fun i ↦ c * y i + d * z i) = c • y + d • z := by ext i; simp
+  simp [h, Matrix.mulVec_add, Matrix.mulVec_smul]
 
-/-- The part of a vector `x` that is uncorrelated with its coordinate `k` under the covariance
-matrix `S`: the regression of `x` on that coordinate is subtracted. -/
-private noncomputable def residual (S : Matrix ι ι ℝ) (k : ι) :
-    EuclideanSpace ℝ ι →L[ℝ] EuclideanSpace ℝ ι :=
-  .id ℝ _ - (EuclideanSpace.proj k).smulRight ((S k k)⁻¹ • WithLp.toLp 2 (S.col k))
+private theorem measurable_mulVec_apply (S : Matrix ι ι ℝ) {φ : ι → ℝ → ℝ}
+    (hφm : ∀ i, Measurable (φ i)) (k : ι) : Measurable fun t ↦ (S *ᵥ (φ · t)) k := by
+  simp only [Matrix.mulVec_apply_eq_sum]
+  exact Finset.measurable_sum _ fun i _ ↦ (hφm i).const_mul _
 
-private theorem residual_apply (S : Matrix ι ι ℝ) (k : ι) (x : EuclideanSpace ℝ ι) (i : ι) :
-    residual S k x i = x i - x k * ((S k k)⁻¹ * S i k) := by
-  simp [residual]
-
-private theorem residual_dotProduct (hS : S.IsHermitian) (k : ι) (x : EuclideanSpace ℝ ι)
-    (y : ι → ℝ) :
-    ∑ i, residual S k x i * y i = ∑ i, x i * y i - x k * ((S k k)⁻¹ * (S *ᵥ y) k) := by
-  have h : (S *ᵥ y) k = ∑ i, S i k * y i := by
-    rw [← dotProduct_col hS, dotProduct_comm, dotProduct]
-    rfl
-  simp only [residual_apply, sub_mul, Finset.sum_sub_distrib, h, Finset.mul_sum, mul_assoc]
+private theorem measurable_uncurry_sum_mul {φ : ι → ℝ → ℝ} (hφm : ∀ i, Measurable (φ i)) :
+    Measurable (uncurry fun (t : ℝ) (x : EuclideanSpace ℝ ι) ↦ ∑ i, x i * φ i t) := by
+  refine Finset.measurable_sum _ fun i _ ↦ ?_
+  exact ((EuclideanSpace.proj i).measurable.comp measurable_snd).mul ((hφm i).comp measurable_fst)
 
 variable [DecidableEq ι]
-
-/-- Pairing the residual with `y` is pairing the original vector with a corrected `y`. -/
-private theorem residual_dotProduct_eq_inner (hS : S.IsHermitian) (k : ι)
-    (x : EuclideanSpace ℝ ι) (y : ι → ℝ) :
-    ∑ i, residual S k x i * y i =
-      ⟪WithLp.toLp 2 (y - Pi.single k ((S k k)⁻¹ * (S *ᵥ y) k)), x⟫ := by
-  rw [residual_dotProduct hS]
-  simp [PiLp.inner_apply, mul_sub, Finset.sum_sub_distrib]
-
-/-- Pairings of the residual have the covariances of `∑ i, a i * y i` and `∑ i, a i * z i`,
-corrected for the coordinate `k`. -/
-private theorem covariance_residual (hS : S.PosSemidef)
-    (ha : HasLaw a (multivariateGaussian 0 S) P) {k : ι} (hk : S k k ≠ 0) (y z : ι → ℝ) :
-    cov[fun ω ↦ ∑ i, residual S k (a ω) i * y i, fun ω ↦ ∑ i, residual S k (a ω) i * z i; P] =
-      y ⬝ᵥ S *ᵥ z - (S *ᵥ y) k * (S *ᵥ z) k / S k k := by
-  have hy := dotProduct_col hS.isHermitian k y
-  simp_rw [residual_dotProduct_eq_inner hS.isHermitian]
-  rw [ha.covariance_inner_multivariateGaussian hS, EuclideanSpace.inner_eq_star_dotProduct]
-  simp [dotProduct_sub, dotProduct_comm _ y, hy]
-  field_simp
-  ring
-
-/-- The residual of a centred Gaussian vector is independent of the coordinate `k`. -/
-private theorem indepFun_residual (hS : S.PosSemidef)
-    (ha : HasLaw a (multivariateGaussian 0 S) P) {k : ι} (hk : S k k ≠ 0) :
-    IndepFun (fun ω ↦ residual S k (a ω)) (fun ω ↦ a ω k) P := by
-  have hg := ha.hasGaussianLaw
-  refine HasGaussianLaw.indepFun_of_covariance_inner (X := fun ω ↦ residual S k (a ω))
-    (Y := fun ω ↦ a ω k) (hg.map_fun ((residual S k).prod (EuclideanSpace.proj k))) fun x y ↦ ?_
-  have h₁ (ω : Ω) : ⟪x, residual S k (a ω)⟫ =
-      ⟪WithLp.toLp 2 (x.ofLp - Pi.single k ((S k k)⁻¹ * (S *ᵥ x) k)), a ω⟫ := by
-    rw [← residual_dotProduct_eq_inner hS.isHermitian, PiLp.inner_apply]
-    simp
-  have h₂ (ω : Ω) : ⟪y, a ω k⟫ = ⟪WithLp.toLp 2 (Pi.single k y), a ω⟫ := by
-    simp [PiLp.inner_apply]
-  simp_rw [h₁, h₂]
-  rw [ha.covariance_inner_multivariateGaussian hS, EuclideanSpace.inner_eq_star_dotProduct]
-  have hx := dotProduct_col hS.isHermitian k x.ofLp
-  simp [dotProduct_sub, dotProduct_comm _ x.ofLp, hx]
-  field_simp
-  ring
-
-private theorem hasGaussianLaw_residual
-    (ha : HasLaw a (multivariateGaussian 0 S) P) (k : ι) (y z : ι → ℝ) :
-    HasGaussianLaw
-      (fun ω ↦ (∑ i, residual S k (a ω) i * y i, ∑ i, residual S k (a ω) i * z i)) P := by
-  have hg := ha.hasGaussianLaw
-  convert hg.map_fun (((innerSL ℝ (WithLp.toLp 2 y)).prod (innerSL ℝ (WithLp.toLp 2 z))).comp
-    (residual S k)) using 2
-  simp [PiLp.inner_apply]
-
-private theorem integral_residual (hS : S.PosSemidef)
-    (ha : HasLaw a (multivariateGaussian 0 S) P) (k : ι) (y : ι → ℝ) :
-    ∫ ω, ∑ i, residual S k (a ω) i * y i ∂P = 0 := by
-  simp_rw [residual_dotProduct_eq_inner hS.isHermitian]
-  have hg := ha.hasGaussianLaw
-  have := hg.isProbabilityMeasure
-  rw [integral_inner hg.integrable, ha.integral_eq, integral_id_multivariateGaussian,
-    inner_zero_right]
 
 /-- The formula when the covariance of the value of the random function with the coefficient `a k`
 is constant on `B` and equal to `Var (a k) = S k k`. Then the random function is `a k` plus a
@@ -159,42 +90,42 @@ private theorem lintegral_encard_zeros_eq_of_mulVec_eq (hS : S.PosSemidef)
     simpa using
       (measurePreserving_eval_multivariateGaussian (μ := 0) hS (i := k)).fun_comp_hasLaw ha
   set G : ℝ → EuclideanSpace ℝ ι → ℝ := fun t x ↦ ∑ i, x i * φ i t
-  have hG : Measurable (uncurry G) := by
-    refine Finset.measurable_sum _ fun i _ ↦ ?_
-    exact ((EuclideanSpace.proj i).measurable.comp measurable_snd).mul
-      ((hφm i).comp measurable_fst)
+  have hG : Measurable (uncurry G) := measurable_uncurry_sum_mul hφm
   have hderiv {t : ℝ} (ht : t ∈ B) (x : EuclideanSpace ℝ ι) :
       HasDerivAt (fun s ↦ G s x) (∑ i, x i * deriv (φ i) t) t :=
     HasDerivAt.fun_sum fun i _ ↦ (hφ t ht i).hasDerivAt.const_mul _
   have hset (ω : Ω) : {t ∈ B | ∑ i, a ω i * φ i t = 0} =
-      {t ∈ B | a ω k + G t (residual S k (a ω)) = 0} := by
+      {t ∈ B | a ω k + G t (gaussianCoordResidual S k (a ω)) = 0} := by
     ext t
     refine and_congr_right fun ht ↦ ?_
     simp only [G]
-    rw [residual_dotProduct hS.isHermitian, hφk t ht, inv_mul_cancel₀ hk, mul_one,
+    rw [sum_gaussianCoordResidual_mul hS.isHermitian.isSymm, hφk t ht, inv_mul_cancel₀ hk, mul_one,
       add_sub_cancel]
   simp_rw [hset]
-  rw [lintegral_encard_add_eq_zero_of_hasLaw_gaussianReal
-    (X := fun ω ↦ residual S k (a ω)) hv hη
-    ((residual S k).continuous.measurable.comp_aemeasurable ha.aemeasurable)
-    (indepFun_residual hS ha hk) hG hB (.of_forall fun x t ht ↦ (hderiv ht x).differentiableAt)]
+  rw [lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal
+    (X := fun ω ↦ gaussianCoordResidual S k (a ω)) hv hη
+    ((gaussianCoordResidual S k).continuous.measurable.comp_aemeasurable ha.aemeasurable)
+    (ha.indepFun_gaussianCoordResidual k) hG hB
+    (.of_forall fun x t ht ↦ (hderiv ht x).differentiableAt)]
   · refine setLIntegral_congr_fun hB fun t ht ↦ ?_
-    have hvar (y : ι → ℝ) : Var[fun ω ↦ ∑ i, residual S k (a ω) i * y i; P] =
+    have hvar (y : ι → ℝ) : Var[fun ω ↦ ∑ i, gaussianCoordResidual S k (a ω) i * y i; P] =
         y ⬝ᵥ S *ᵥ y - (S *ᵥ y) k * (S *ᵥ y) k / S k k := by
-      rw [← covariance_residual hS ha hk, covariance_self
-        (hasGaussianLaw_residual ha k y y).fst.aemeasurable]
+      rw [← ha.covariance_gaussianCoordResidual hS, covariance_self
+        (ha.hasGaussianLaw_gaussianCoordResidual k y y).fst.aemeasurable]
     simp only [(hderiv ht _).deriv]
     simp only [G]
-    rw [hvar, hvar, covariance_residual hS ha hk, hφk t ht, hφk' t ht, Real.coe_toNNReal _ hk0,
-      Matrix.zeroIntensity_def, Matrix.zeroGram_def, mul_self_div_self, add_sub_cancel]
+    rw [hvar, hvar, ha.covariance_gaussianCoordResidual hS, hφk t ht, hφk' t ht,
+      Real.coe_toNNReal _ hk0, Matrix.zeroIntensity_def, Matrix.zeroGram_def, mul_self_div_self,
+      add_sub_cancel]
     simp
   · intro t ht
     simp only [(hderiv ht _).deriv]
-    exact hasGaussianLaw_residual ha k _ _
-  · exact fun t _ ↦ integral_residual hS ha k _
+    exact ha.hasGaussianLaw_gaussianCoordResidual k _ _
+  · intro t _
+    exact (ha.integral_gaussianCoordResidual k (φ · t)).trans (by simp)
   · intro t ht
     simp only [(hderiv ht _).deriv]
-    exact integral_residual hS ha k _
+    exact (ha.integral_gaussianCoordResidual k fun i ↦ deriv (φ i) t).trans (by simp)
 
 /-- The formula when the covariance `(S v(t))ₖ` of the value of the random function with a fixed
 coefficient `a k` does not vanish on `B`. Dividing all functions by it changes neither the zeros nor
@@ -213,9 +144,10 @@ private theorem lintegral_encard_zeros_eq_of_mulVec_ne_zero (hS : S.PosSemidef)
     exact mul_self_eq_zero.1 (le_antisymm (by simpa [h0] using h) (mul_self_nonneg _))
   set g : ℝ → ℝ := fun t ↦ (S *ᵥ (φ · t)) k
   have hg {t : ℝ} (ht : t ∈ B) :
-      HasDerivAt g ((S *ᵥ (fun i ↦ deriv (φ i) t)) k) t :=
-    HasDerivAt.fun_sum fun i _ ↦ (hφ t ht i).hasDerivAt.const_mul _
-  have hgm : Measurable g := Finset.measurable_sum _ fun i _ ↦ (hφm i).const_mul _
+      HasDerivAt g ((S *ᵥ (fun i ↦ deriv (φ i) t)) k) t := by
+    simp only [g, Matrix.mulVec_apply_eq_sum]
+    exact HasDerivAt.fun_sum fun i _ ↦ (hφ t ht i).hasDerivAt.const_mul _
+  have hgm : Measurable g := measurable_mulVec_apply S hφm k
   have hc {t : ℝ} (ht : t ∈ B) := ((hg ht).fun_inv (hk t ht)).const_mul (S k k)
   have hψ := lintegral_encard_zeros_eq_of_mulVec_eq hS ha hkk
     (φ := fun i s ↦ S k k * (g s)⁻¹ * φ i s) (fun i ↦ (hgm.inv.const_mul _).mul (hφm i)) hB
@@ -232,8 +164,8 @@ private theorem lintegral_encard_zeros_eq_of_mulVec_ne_zero (hS : S.PosSemidef)
       rw [hS.isHermitian.zeroIntensity_mul (hc ht).differentiableAt
         (mul_ne_zero hkk (inv_ne_zero (hk t ht))) (hφ t ht)]
   · intro t ht
-    change (S *ᵥ ((S k k * (g t)⁻¹) • (φ · t))) k = _
-    rw [Matrix.mulVec_smul, Pi.smul_apply, smul_eq_mul]
+    have h : (fun i ↦ S k k * (g t)⁻¹ * φ i t) = (S k k * (g t)⁻¹) • (φ · t) := by ext i; simp
+    rw [h, Matrix.mulVec_smul, Pi.smul_apply, smul_eq_mul]
     exact inv_mul_cancel_right₀ (hk t ht) _
   · intro t ht
     simp only [((hc ht).fun_mul (hφ t ht _).hasDerivAt).deriv]
@@ -261,24 +193,21 @@ private theorem lintegral_encard_zeros_eq_of_measurable (hS : S.PosSemidef)
     have := ha.hasGaussianLaw.isProbabilityMeasure
     set W : Set ℝ := {t | (S *ᵥ (φ · t)) k ≠ 0}
     have hW : MeasurableSet W := (measurableSet_singleton (0 : ℝ)).compl.preimage
-      (Finset.measurable_sum _ fun i _ ↦ (hφm i).const_mul _)
+      (measurable_mulVec_apply S hφm k)
     have hcount (ω : Ω) : ({t ∈ B | ∑ i, a ω i * φ i t = 0}.encard : ℝ≥0∞) =
         {t ∈ B ∩ W | ∑ i, a ω i * φ i t = 0}.encard +
           {t ∈ B \ W | ∑ i, a ω i * φ i t = 0}.encard := by
-      rw [← ENat.toENNReal_add, ← encard_union_eq]
-      · congr 2
-        ext t
-        by_cases ht : t ∈ W <;> simp [ht]
-      · exact Set.disjoint_left.2 fun t h h' ↦ h'.1.2 h.1.2
+      rw [← encard_sdiff_add_encard_inter {t ∈ B | ∑ i, a ω i * φ i t = 0} W, add_comm,
+        ENat.toENNReal_add]
+      congr 3 <;> ext t <;> simp only [mem_inter_iff, mem_sdiff, mem_ofPred_eq] <;> tauto
     have hmeas : AEMeasurable
         (fun ω ↦ ({t ∈ B ∩ W | ∑ i, a ω i * φ i t = 0}.encard : ℝ≥0∞)) P := by
       refine AEMeasurable.comp_aemeasurable (f := a)
         (g := fun x ↦ ({t ∈ B ∩ W | ∑ i, x i * φ i t = 0}.encard : ℝ≥0∞)) ?_ ha.aemeasurable
-      refine MeasurableSet.aemeasurable_encard_section
+      exact MeasurableSet.aemeasurable_encard_section
         (s := {q : ℝ × EuclideanSpace ℝ ι | q.1 ∈ B ∩ W ∧ ∑ i, q.2 i * φ i q.1 = 0})
-        ((measurable_fst (hB.inter hW)).inter (measurableSet_eq_fun ?_ measurable_const))
-      exact Finset.measurable_sum _ fun i _ ↦
-        ((EuclideanSpace.proj i).measurable.comp measurable_snd).mul ((hφm i).comp measurable_fst)
+        ((measurable_fst (hB.inter hW)).inter (measurableSet_eq_fun (measurable_uncurry_sum_mul hφm)
+          measurable_const))
     simp_rw [hcount]
     rw [lintegral_add_left' hmeas, ← lintegral_inter_add_sdiff _ B hW,
       lintegral_encard_zeros_eq_of_mulVec_ne_zero hS ha hφm (hB.inter hW)

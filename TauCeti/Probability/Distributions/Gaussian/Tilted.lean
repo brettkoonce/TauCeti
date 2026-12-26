@@ -14,6 +14,7 @@ import TauCeti.Probability.Distributions.Gaussian.Basic
 import TauCeti.Probability.Distributions.Gaussian.MeanVariance
 import TauCeti.Probability.Distributions.Gaussian.Moments
 import TauCeti.Probability.Distributions.NoncentralChiSquared.Gaussian
+import TauCeti.Probability.Moments.Covariance.Sum
 import TauCeti.Probability.Moments.Determinacy
 
 /-!
@@ -78,28 +79,6 @@ theorem hasLaw_tilted (hXY : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P) :
   congr 1
   ring
 
-/-- The residual variance `Var Y - cov(X, Y)² / (v + Var X)` of `Y` after regression on `X` plus an
-independent noise of variance `v > 0` is nonnegative. -/
-private theorem sub_sq_covariance_div_nonneg (h : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P) {v : ℝ}
-    (hv : 0 < v) : 0 ≤ Var[Y; P] - cov[X, Y; P] ^ 2 / (v + Var[X; P]) := by
-  have := h.isProbabilityMeasure
-  have _ := variance_nonneg X P
-  set w := v + Var[X; P] with hw
-  have hw0 : 0 < w := by positivity
-  -- The variance of `Y - (cov(X, Y) / w) X` is nonnegative.
-  have hvar := variance_nonneg (fun ω ↦ Y ω + -(cov[X, Y; P] / w) * X ω) P
-  rw [variance_fun_add h.snd.memLp_two (h.fst.memLp_two.const_mul _), covariance_const_mul_right,
-    variance_const_mul, covariance_comm Y X] at hvar
-  have hA : Var[X; P] = w - v := by rw [hw]; ring
-  have key : Var[Y; P] - cov[X, Y; P] ^ 2 / w = Var[Y; P] +
-      2 * (-(cov[X, Y; P] / w) * cov[X, Y; P]) + (-(cov[X, Y; P] / w)) ^ 2 * Var[X; P] +
-        (cov[X, Y; P] / w) ^ 2 * v := by
-    rw [hA]
-    field_simp
-    ring
-  rw [key]
-  exact add_nonneg hvar (by positivity)
-
 /-- **Joint Gaussian exponential moments with a square.** If `(X, Y)` is a centred jointly Gaussian
 pair and `v > 0`, then `E[exp (-X² / (2v) + s Y)] = (1 + Var X / v)^(-1/2) exp (τ s² / 2)` with
 `τ = Var Y - cov(X, Y)² / (v + Var X)`. -/
@@ -133,8 +112,9 @@ theorem integral_exp_neg_sq_add_mul (h : HasGaussianLaw (fun ω ↦ (X ω, Y ω)
 
 /-- **Tilting by a negative square.** If `(X, Y)` is a centred jointly Gaussian pair and `v > 0`,
 then under the probability measure with density proportional to `exp (-X² / (2v))` the variable `Y`
-is centred Gaussian with variance `Var Y - cov(X, Y)² / (v + Var X)`. This is the conditional law of
-`Y` given `X + η = 0`, for an independent `η` of law `N(0, v)`. -/
+is centred Gaussian with variance `Var Y - cov(X, Y)² / (v + Var X)`, which is nonnegative by
+`TauCeti.variance_sub_sq_covariance_div_nonneg`. This is the conditional law of `Y` given
+`X + η = 0`, for an independent `η` of law `N(0, v)`. -/
 theorem hasLaw_tilted_neg_sq (h : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P)
     (hX : P[X] = 0) (hY : P[Y] = 0) {v : ℝ} (hv : 0 < v) :
     HasLaw Y (gaussianReal 0 (Var[Y; P] - cov[X, Y; P] ^ 2 / (v + Var[X; P])).toNNReal)
@@ -143,7 +123,8 @@ theorem hasLaw_tilted_neg_sq (h : HasGaussianLaw (fun ω ↦ (X ω, Y ω)) P)
   have _ := variance_nonneg X P
   have hYm : AEMeasurable Y (P.tilted fun ω ↦ -X ω ^ 2 / (2 * v)) :=
     h.snd.aemeasurable.mono_ac (tilted_absolutelyContinuous P _)
-  have hτ := h.sub_sq_covariance_div_nonneg hv
+  have hτ := TauCeti.variance_sub_sq_covariance_div_nonneg h.fst.memLp_two
+    h.snd.memLp_two hv.le
   refine ⟨hYm, (TauCeti.Measure.ext_of_mgf (by simp) <| .of_forall fun s ↦ ?_).symm⟩
   have h0 := h.integral_exp_neg_sq_add_mul hX hY hv 0
   simp only [zero_mul, add_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
@@ -167,7 +148,8 @@ theorem lintegral_abs_mul_gaussianPDF (h : HasGaussianLaw (fun ω ↦ (X ω, Y �
   have _ := variance_nonneg X P
   have hv' : (0 : ℝ) < v := NNReal.coe_pos.2 (pos_iff_ne_zero.2 hv)
   set τ := Var[Y; P] - cov[X, Y; P] ^ 2 / (v + Var[X; P]) with hτdef
-  have hτ : 0 ≤ τ := h.sub_sq_covariance_div_nonneg hv'
+  have hτ : 0 ≤ τ := TauCeti.variance_sub_sq_covariance_div_nonneg h.fst.memLp_two
+    h.snd.memLp_two hv'.le
   have hc : ∫ ω, exp (-X ω ^ 2 / (2 * v)) ∂P = (1 + Var[X; P] / v) ^ (-1 / 2 : ℝ) := by
     simpa using h.integral_exp_neg_sq_add_mul hX hY hv' 0
   have hint : Integrable (fun ω ↦ |Y ω| * gaussianPDFReal 0 v (X ω)) P := by

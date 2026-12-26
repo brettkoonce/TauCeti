@@ -31,16 +31,17 @@ Kac–Rice formula at a fixed level, it needs only that almost every map `F · x
 the points of `B`. There is no hypothesis on the critical points, on the boundary of `B` or on the
 modulus of continuity of the derivative, and both sides may be infinite.
 
-On the line, let `η` be centred Gaussian and independent of `X`, and let the value and derivative of
-`G · X` be jointly Gaussian and centred at each point. Then the zeros of `t ↦ η + G t X` have
-intensity `π⁻¹ (A C - D²)^(1/2) / A`, where `A = Var (η + G t X)`, `C = Var G'(t, X)` and
-`D = cov(G t X, G'(t, X))`. This covers a random linear combination of functions, or a random power
-series, whose coefficient of the constant function `1` is independent of the others.
+On the line, let `η` be centred Gaussian with nonzero variance and independent of `X`, and let the
+value and derivative of `G · X` be jointly Gaussian and centred at each point. Then the zeros of
+`t ↦ η + G t X` have intensity `π⁻¹ (A C - D²)^(1/2) / A`, where `A = Var (η + G t X)`,
+`C = Var G'(t, X)` and `D = cov(G t X, G'(t, X))`. This covers a random linear combination of
+functions, or a random power series, whose coefficient of the constant function `1` is independent
+of the others.
 
 ## Main results
 
 * `TauCeti.lintegral_encard_eq_of_indepFun`: the Kac–Rice formula at an independent random level.
-* `TauCeti.lintegral_encard_add_eq_zero_of_hasLaw_gaussianReal`: the zeros of a Gaussian function
+* `TauCeti.lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal`: the zeros of a Gaussian function
   on the line with an independent Gaussian summand that does not depend on the point.
 
 ## References
@@ -146,7 +147,7 @@ derivative of `G · X` are jointly Gaussian and centred, then the mean number of
 `t ↦ η + G t X` is the integral over `B` of
 `π⁻¹ (A Var G'(t, X) - cov(G t X, G'(t, X))²)^(1/2) / A` with `A = v + Var (G t X)`, the variance of
 `η + G t X`. -/
-theorem lintegral_encard_add_eq_zero_of_hasLaw_gaussianReal {P : Measure Ω} {X : Ω → 𝓧}
+theorem lintegral_encard_zeros_add_eq_of_hasLaw_gaussianReal {P : Measure Ω} {X : Ω → 𝓧}
     {η : Ω → ℝ} {v : ℝ≥0} (hv : v ≠ 0) (hη : HasLaw η (gaussianReal 0 v) P)
     (hX : AEMeasurable X P) (hind : IndepFun X η P) {G : ℝ → 𝓧 → ℝ}
     (hG : Measurable (uncurry G)) {B : Set ℝ} (hB : MeasurableSet B)

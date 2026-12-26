@@ -21,8 +21,8 @@ For a linear combination of differentiable functions with random coefficients of
 tests whether this pair is nondegenerate, even when `S` is singular.
 
 The Edelman–Kostlan zero intensity `Matrix.zeroIntensity` is `√(zeroGram) / (π q(v,v))`, where
-`q(v,v)` is the variance of the random function at `t`. When the coefficient vector is centred
-Gaussian with covariance `S`, it is the expected number of zeros per unit length
+`q(v,v)` is the variance of the random function at `t`. Where `q(v,v) > 0` and the coefficient
+vector is centred Gaussian with covariance `S`, it is the expected number of zeros per unit length
 (`TauCeti.lintegral_encard_zeros_eq`).
 
 ## Main results

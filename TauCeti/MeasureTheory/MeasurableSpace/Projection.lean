@@ -31,8 +31,9 @@ This is the measurable-projection input for debut arguments, not a measurable se
 
 Projecting the set of injective `n`-tuples in the sections of a measurable set `s ⊆ X × Ω` shows
 that the number of points of the section `{x | (x, ω) ∈ s}` is almost everywhere measurable in `ω`
-(`MeasurableSet.aemeasurable_encard_section`). This makes random counts, such as the number of zeros
-of a random function in a Borel set, integrable against a law.
+(`MeasurableSet.aemeasurable_encard_section`). So the expected value of a random count, such as the
+number of zeros of a random function in a Borel set, can be computed as a lower integral, possibly
+infinite.
 
 Applied to graphs, measurable projection shows that the image of a measurable set under a
 measurable map is null-measurable. Hence `μ.map f s = μ (f ⁻¹' s)` holds for every set `s`, when

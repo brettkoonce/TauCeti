@@ -124,18 +124,27 @@ theorem lintegral_jumpPointMeasure [TopologicalSpace E] [AddGroup E] [Measurable
     (s := {s | leftLim x s ≠ x s}) fun s hs h ↦ hs ?_
   simp only [h, sub_self, hf0]
 
-/-- A càdlàg path has no jump at time `0` and no jump of size `0`. -/
-theorem jumpPointMeasure_zero_union_zero [TopologicalSpace E] [AddGroup E] [MeasurableSpace E]
-    [MeasurableSingletonClass E] (x : Cadlag E) :
-    x.jumpPointMeasure ({0} ×ˢ univ ∪ univ ×ˢ {0}) = 0 := by
-  rw [jumpPointMeasure_apply _ (((measurableSet_singleton 0).prod .univ).union
-    (MeasurableSet.univ.prod (measurableSet_singleton 0))), ENat.toENNReal_eq_zero,
+/-- A càdlàg path has no jump at time `0`. -/
+@[simp]
+theorem jumpPointMeasure_singleton_zero_prod_univ [TopologicalSpace E] [Sub E] [MeasurableSpace E]
+    (x : Cadlag E) : x.jumpPointMeasure ({0} ×ˢ univ) = 0 := by
+  rw [jumpPointMeasure_apply _ ((measurableSet_singleton 0).prod .univ), ENat.toENNReal_eq_zero,
     encard_eq_zero]
   refine eq_empty_of_forall_notMem ?_
-  rintro s ⟨hs, h | h⟩
-  · obtain rfl : s = 0 := h.1
-    exact hs (leftLim_eq_of_eq_bot _ (by simp))
-  · exact hs (sub_eq_zero.1 h.2).symm
+  rintro s ⟨hs, h⟩
+  obtain rfl : s = 0 := h.1
+  exact hs (leftLim_eq_of_eq_bot _ (by simp))
+
+/-- A càdlàg path has no jump of size `0`. -/
+@[simp]
+theorem jumpPointMeasure_univ_prod_singleton_zero [TopologicalSpace E] [AddGroup E]
+    [MeasurableSpace E] [MeasurableSingletonClass E] (x : Cadlag E) :
+    x.jumpPointMeasure (univ ×ˢ {0}) = 0 := by
+  rw [jumpPointMeasure_apply _ (MeasurableSet.univ.prod (measurableSet_singleton 0)),
+    ENat.toENNReal_eq_zero, encard_eq_zero]
+  refine eq_empty_of_forall_notMem ?_
+  rintro s ⟨hs, h⟩
+  exact hs (sub_eq_zero.1 h.2).symm
 
 variable [SeminormedAddCommGroup E] [MeasurableSpace E]
 

@@ -37,8 +37,8 @@ of `v`: the increment of `X` over the window without its jumps in `U` is indepen
 For a continuous `G` the exponent on the left is the limit, on almost every path, of its values
 along the uniform grids of `[a, b]` (`IsCadlag.tendsto_sum_grid`). On the grid with `n` cells the
 expectation is the `n`-th power of the expectation over one cell of length `(b - a) / n`, and the
-small-time behaviour of `X` (`TauCeti.IsLevyProcessInLaw.tendsto_integral_div`) gives the limit.
-Both sides pass to pointwise limits in `G`, which gives the formula for a Borel function.
+small-time behaviour of `X` (`TauCeti.IsLevyProcessInLaw.tendsto_integral_div_complex`) gives the
+limit. Both sides pass to pointwise limits in `G`, which gives the formula for a Borel function.
 
 ## References
 
@@ -78,56 +78,14 @@ private lemma norm_cexp_mul_cexp_sub_one_le_indicator (u x : ℝ) (hre : (G x).r
     exact norm_cexp_mul_cexp_sub_one_le u x hre
   · simpa [h0 (not_le.1 hx)] using indicator_nonneg (fun _ _ ↦ zero_le_two) x
 
-private lemma integrable_indicator_const (T : LevyTriplet) (hε : 0 < ε) (C : ℝ) :
-    Integrable ({x : ℝ | ε ≤ |x|}.indicator fun _ ↦ C) T.levyMeasure :=
-  (integrable_indicator_iff (measurableSet_le measurable_const (by fun_prop))).2
-    (integrableOn_const (T.measure_abs_ge_lt_top hε).ne)
-
 private lemma integrable_cexp_mul_cexp_sub_one (T : LevyTriplet) (hG : Measurable G)
     (hre : ∀ x, (G x).re ≤ 0) (hε : 0 < ε) (h0 : ∀ x, |x| < ε → G x = 0) (u : ℝ) :
     Integrable (fun x : ℝ ↦ cexp (u * x * I) * (cexp (G x) - 1)) T.levyMeasure :=
-  (integrable_indicator_const T hε 2).mono' (by fun_prop)
-    (ae_of_all _ fun x ↦ norm_cexp_mul_cexp_sub_one_le_indicator u x (hre x) (h0 x))
+  T.integrable_of_norm_le (by fun_prop)
+    (ae_of_all _ fun x ↦ norm_cexp_mul_cexp_sub_one_le u x (hre x))
+    (NormedAddGroup.nhds_zero_basis_norm_lt.eventually_iff.2 ⟨ε, hε, fun x hx ↦ by simp [h0 x hx]⟩)
 
 namespace IsLevyProcessInLaw
-
-/-- The small-time behaviour `TauCeti.IsLevyProcessInLaw.tendsto_integral_div` for a complex-valued
-bounded continuous function vanishing near `0`. -/
-private lemma tendsto_integral_div_of_norm_le (hX : IsLevyProcessInLaw X P)
-    (hT : HasLevyTriplet (P.map (X 1)) T) {h : ℝ → ℂ} (hc : Continuous h) {C : ℝ}
-    (hb : ∀ x, ‖h x‖ ≤ C) (hε : 0 < ε) (h0 : ∀ x, |x| < ε → h x = 0) :
-    Tendsto (fun t : ℝ≥0 ↦ (∫ ω, h (X t ω) ∂P) / (t : ℝ)) (𝓝[>] 0)
-      (𝓝 (∫ x, h x ∂T.levyMeasure)) := by
-  have := hX.isProbabilityMeasure
-  let hr : ℝ →ᵇ ℝ := .ofNormedAddCommGroup (fun x ↦ (h x).re) (by fun_prop) C
-    fun x ↦ (abs_re_le_norm _).trans (hb x)
-  let hi : ℝ →ᵇ ℝ := .ofNormedAddCommGroup (fun x ↦ (h x).im) (by fun_prop) C
-    fun x ↦ (abs_im_le_norm _).trans (hb x)
-  have hlr := hX.tendsto_integral_div hT hr ⟨ε, hε, fun x hx ↦ by simp [hr, h0 x hx]⟩
-  have hli := hX.tendsto_integral_div hT hi ⟨ε, hε, fun x hx ↦ by simp [hi, h0 x hx]⟩
-  have hlim := (continuous_ofReal.tendsto _ |>.comp hlr).add
-    ((continuous_ofReal.tendsto _ |>.comp hli).mul_const I)
-  have hintν : Integrable h T.levyMeasure := by
-    refine (integrable_indicator_const T hε C).mono' hc.aestronglyMeasurable
-      (ae_of_all _ fun x ↦ ?_)
-    by_cases hx : ε ≤ |x|
-    · simpa [hx] using hb x
-    · simp [hx, h0 x (not_le.1 hx)]
-  have hintP (t : ℝ≥0) : Integrable (fun ω ↦ h (X t ω)) P :=
-    .of_bound (hc.measurable.comp (hX.measurable t)).aestronglyMeasurable C
-      (ae_of_all _ fun ω ↦ hb _)
-  have hν := integral_re_add_im hintν
-  simp only [coe_algebraMap, RCLike.re_eq_complex_re, RCLike.im_eq_complex_im, RCLike.I_to_complex]
-    at hν
-  rw [← hν]
-  refine hlim.congr fun t ↦ ?_
-  have hP := integral_re_add_im (hintP t)
-  simp only [coe_algebraMap, RCLike.re_eq_complex_re, RCLike.im_eq_complex_im, RCLike.I_to_complex]
-    at hP
-  rw [← hP]
-  simp only [comp_apply, hr, hi, BoundedContinuousFunction.coe_ofNormedAddCommGroup]
-  push_cast
-  ring
 
 /-- To first order in `t`, `E exp(i u X t + G(X t))` is `1 + t (ψ(u) + ∫ e^{iux} (e^{G x} - 1) dν)`,
 for a continuous `G`. -/
@@ -138,13 +96,13 @@ private lemma tendsto_integral_cexp_add_sub_one_div (hX : IsLevyProcessInLaw X P
       (𝓝 (T.exponent u + ∫ x : ℝ, cexp (u * x * I) * (cexp (G x) - 1) ∂T.levyMeasure)) := by
   have := hX.isProbabilityMeasure
   have hcoe : Tendsto (fun t : ℝ≥0 ↦ (t : ℝ)) (𝓝[>] 0) (𝓝[≠] 0) :=
-    tendsto_nhdsWithin_iff.2 ⟨NNReal.tendsto_coe.2 (tendsto_nhdsWithin_of_tendsto_nhds tendsto_id),
-      eventually_mem_nhdsWithin.mono fun t (ht : 0 < t) ↦ by simpa using ht.ne'⟩
+    (NNReal.map_coe_nhdsGT 0).le.trans (nhdsGT_le_nhdsNE _)
   have hψ := (tendsto_inv_smul_exp_mul_ofReal_sub_one (T.exponent u)).comp hcoe
-  refine (hψ.add (hX.tendsto_integral_div_of_norm_le hT
-    (h := fun x : ℝ ↦ cexp (u * x * I) * (cexp (G x) - 1)) (by fun_prop)
-    (fun x ↦ norm_cexp_mul_cexp_sub_one_le u x (hre x)) hε
-    fun x hx ↦ by simp [h0 x hx])).congr fun t ↦ ?_
+  let f : ℝ →ᵇ ℂ := .ofNormedAddCommGroup (fun x ↦ cexp (u * x * I) * (cexp (G x) - 1))
+    (by fun_prop) 2 fun x ↦ norm_cexp_mul_cexp_sub_one_le u x (hre x)
+  have hlim := hX.tendsto_integral_div_complex hT f ⟨ε, hε, fun x hx ↦ by simp [f, h0 x hx]⟩
+  simp only [f, BoundedContinuousFunction.coe_ofNormedAddCommGroup] at hlim
+  refine (hψ.add hlim).congr fun t ↦ ?_
   have hm := hX.measurable t
   have := hG.measurable
   have hchar : ∫ ω, cexp (u * X t ω * I) ∂P = cexp (T.exponent u * (t : ℝ)) := by
@@ -278,7 +236,8 @@ private lemma integral_cexp_add_finsum_mem_jump_of_tendsto (hX : IsLevyProcess X
       (𝓝 (∫ x : ℝ, cexp (u * x * I) * (cexp (G x) - 1) ∂T.levyMeasure)) :=
     tendsto_integral_of_dominated_convergence _
       (fun n ↦ (integrable_cexp_mul_cexp_sub_one T (hf n) (hre n) hε (hf0 n) u).1)
-      (integrable_indicator_const T hε 2)
+      ((integrable_indicator_iff (measurableSet_le measurable_const (by fun_prop))).2
+        (integrableOn_const (T.measure_abs_ge_lt_top hε).ne))
       (fun n ↦ ae_of_all _ fun x ↦
         norm_cexp_mul_cexp_sub_one_le_indicator u x (hre n x) (hf0 n x))
       (ae_of_all _ fun x ↦

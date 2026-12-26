@@ -74,11 +74,18 @@ theorem lintegral_levyJumpMeasure [TopologicalSpace E] [AddGroup E] [MeasurableS
   simpa only [levyJumpMeasure_def, Cadlag.coe_ofFun hc] using
     (Cadlag.ofFun fun t ↦ X t ω).lintegral_jumpPointMeasure hf hf0
 
-/-- A càdlàg path has no jump at time `0` and no jump of size `0`. -/
-theorem levyJumpMeasure_zero_union_zero [TopologicalSpace E] [AddGroup E] [MeasurableSpace E]
-    [MeasurableSingletonClass E] (X : ℝ≥0 → Ω → E) (ω : Ω) :
-    levyJumpMeasure X ω ({0} ×ˢ univ ∪ univ ×ˢ {0}) = 0 :=
-  Cadlag.jumpPointMeasure_zero_union_zero _
+/-- The jump measure has no mass at time `0`. -/
+@[simp]
+theorem levyJumpMeasure_singleton_zero_prod_univ [TopologicalSpace E] [Sub E] [MeasurableSpace E]
+    (X : ℝ≥0 → Ω → E) (ω : Ω) : levyJumpMeasure X ω ({0} ×ˢ univ) = 0 :=
+  Cadlag.jumpPointMeasure_singleton_zero_prod_univ _
+
+/-- The jump measure has no mass at jump size `0`. -/
+@[simp]
+theorem levyJumpMeasure_univ_prod_singleton_zero [TopologicalSpace E] [AddGroup E]
+    [MeasurableSpace E] [MeasurableSingletonClass E] (X : ℝ≥0 → Ω → E) (ω : Ω) :
+    levyJumpMeasure X ω (univ ×ˢ {0}) = 0 :=
+  Cadlag.jumpPointMeasure_univ_prod_singleton_zero _
 
 section Window
 

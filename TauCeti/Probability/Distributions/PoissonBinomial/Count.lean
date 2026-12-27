@@ -22,12 +22,14 @@ distribution function of an order statistic without requiring identical distribu
 excluding atoms.
 When every set has probability `1/2`, the count has the binomial law `Bin(n, 1/2)`, and
 `TauCeti.Probability.measure_card_filter_mem_ge` gives its upper tail as a sum of binomial
-coefficients over `2ⁿ`, the null law of the sign test. For identically distributed Bernoulli trials
-with distinct outcomes `a ≠ b` and success probability `p`,
-`TauCeti.Probability.hasLaw_card_filter_pi_bernoulliMeasure` gives the binomial law `Bin(n, p)`
-for the number of `a` outcomes, and
-`TauCeti.Probability.integral_comp_card_filter_pi_bernoulliMeasure` transfers expectations of any
-function of that count to `Bin(n, p)`.
+coefficients over `2ⁿ`, the null law of the sign test.
+
+For Bernoulli trials with distinct outcomes `a ≠ b` and success probabilities `p i`,
+`TauCeti.Probability.hasLaw_card_filter_pi_bernoulliMeasure_poissonBinomialMeasure` gives the
+Poisson-binomial law of the `p i` for the number of `a` outcomes. For a common success probability
+`p`, `TauCeti.Probability.hasLaw_card_filter_pi_bernoulliMeasure` gives the binomial law
+`Bin(n, p)`, and `TauCeti.Probability.integral_comp_card_filter_pi_bernoulliMeasure` transfers
+expectations of any function of that count to `Bin(n, p)`.
 
 The construction uses Mathlib's `hasLaw_indicator_one_bernoulliMeasure` and the independent
 Bernoulli-sum characterization `iIndepFun.hasLaw_sum_poissonBinomialMeasure`.
@@ -160,6 +162,19 @@ theorem hasLaw_card_filter_mem_pi
   exact (iIndepFun_pi (X := fun _ ↦ id) fun _ ↦ aemeasurable_id).hasLaw_card_filter_mem
     (fun i ↦ (measurePreserving_eval μ i).hasLaw) hs
 
+/-- Under independent Bernoulli trials with distinct outcomes `a ≠ b`, measurable singleton `{a}`,
+and success probabilities `p i`, the number of coordinates equal to `a` has the Poisson-binomial
+law of the success probabilities. -/
+theorem hasLaw_card_filter_pi_bernoulliMeasure_poissonBinomialMeasure {ι α : Type*} [Fintype ι]
+    [MeasurableSpace α] [DecidableEq α] {a b : α} (hab : a ≠ b) (ha : MeasurableSet {a})
+    (p : ι → unitInterval) :
+    HasLaw (fun x : ι → α ↦ #{i | x i = a}) (poissonBinomialMeasure p)
+      (Measure.pi fun i ↦ bernoulliMeasure a b (p i)) := by
+  have hlaw := hasLaw_card_filter_mem_pi (fun i ↦ bernoulliMeasure a b (p i))
+    (s := fun _ ↦ {a}) (fun _ ↦ ha.nullMeasurableSet)
+  simpa only [bernoulliMeasure_real_apply_of_mem_of_notMem _ ha (Set.mem_singleton a)
+    (Ne.symm hab), Subtype.coe_eta, Set.mem_singleton_iff] using hlaw
+
 /-- Under independent identically distributed Bernoulli trials with distinct outcomes `a ≠ b`,
 measurable singleton `{a}`, and success probability `p`, the number of coordinates equal to `a`
 has the binomial law `Bin(card ι, p)`. -/
@@ -167,11 +182,8 @@ theorem hasLaw_card_filter_pi_bernoulliMeasure {ι α : Type*} [Fintype ι] [Mea
     [DecidableEq α] {a b : α} (hab : a ≠ b) (ha : MeasurableSet {a}) (p : unitInterval) :
     HasLaw (fun x : ι → α ↦ #{i | x i = a}) (binomial (Fintype.card ι) p)
       (Measure.pi fun _ : ι ↦ bernoulliMeasure a b p) := by
-  have hlaw := hasLaw_card_filter_mem_pi (fun _ : ι ↦ bernoulliMeasure a b p)
-    (s := fun _ ↦ {a}) (fun _ ↦ ha.nullMeasurableSet)
-  simpa only [bernoulliMeasure_real_apply_of_mem_of_notMem _ ha (Set.mem_singleton a)
-    (Ne.symm hab), Subtype.coe_eta, poissonBinomialMeasure_const,
-    Set.mem_singleton_iff] using hlaw
+  simpa only [poissonBinomialMeasure_const] using
+    hasLaw_card_filter_pi_bernoulliMeasure_poissonBinomialMeasure hab ha fun _ : ι ↦ p
 
 /-- Under independent identically distributed Bernoulli trials with distinct outcomes `a ≠ b`,
 measurable singleton `{a}`, and success probability `p`, the expectation of any function `g` of the

@@ -31,7 +31,8 @@ With a closed source order and an inner-regular left measure, `StochasticLE.map_
 compares pushforwards by two measurable maps that compare on ordered pairs; neither map needs
 to be monotone.
 
-For real probability laws, this order agrees with reversed pointwise comparison of their cdfs.
+For real probability laws, this order agrees with reversed pointwise comparison of their cdfs, and
+for probability laws on `Bool` with comparison of the masses of `true` (`stochasticLE_bool_iff`).
 On general preordered measurable spaces, it is equivalent to comparison of the expectations of
 all bounded measurable monotone real functions. In fact, it compares any measurable monotone
 function integrable under both laws. These characterizations allow stochastic comparison to
@@ -182,6 +183,19 @@ theorem StochasticLE.pi {ι : Type*} [Fintype ι] {β : ι → Type u} [∀ i, M
   intro f g hfg i
   obtain ⟨j, rfl⟩ := e.surjective i
   simpa only [MeasurableEquiv.coe_piCongrLeft, Equiv.piCongrLeft_apply_apply] using hfg j
+
+/-- For probability measures on `Bool`, where `false ≤ true`, stochastic comparison is comparison
+of the masses of `true`. -/
+theorem stochasticLE_bool_iff (μ ν : Measure Bool) [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν] : StochasticLE μ ν ↔ μ {true} ≤ ν {true} := by
+  refine ⟨fun h ↦ h.measure_le (measurableSet_singleton _) fun a b hab ha ↦ ?_,
+    fun h s _ hu ↦ ?_⟩
+  · exact Bool.le_iff_imp.1 hab ha
+  by_cases hf : false ∈ s
+  · rw [eq_univ_of_forall fun b ↦ hu (Bool.false_le b) hf, measure_univ, measure_univ]
+  by_cases ht : true ∈ s
+  · rwa [show s = {true} by ext b; cases b <;> simp [hf, ht]]
+  · simp [show s = ∅ by ext b; cases b <;> simp [hf, ht]]
 
 section Real
 

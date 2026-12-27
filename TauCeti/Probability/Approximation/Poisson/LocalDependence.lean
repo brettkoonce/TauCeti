@@ -11,6 +11,7 @@ public import TauCeti.Probability.Approximation.Poisson.ChenStein
 public import TauCeti.Probability.Distributions.PoissonBinomial.Basic
 import Mathlib.Probability.Independence.Integration
 import TauCeti.MeasureTheory.Function.ConditionalExpectation
+import TauCeti.Probability.Distributions.Bernoulli.Basic
 import TauCeti.Probability.Distributions.PoissonBinomial.Count
 
 /-!
@@ -278,25 +279,11 @@ theorem tvDist_poissonBinomialMeasure_le (p : ι → unitInterval) :
           ((∑ i, unitInterval.toNNReal (p i) : ℝ≥0) : ℝ)) * ∑ i, ((p i : ℝ)) ^ 2 := by
   classical
   set ξ : Measure (ι → Bool) := Measure.pi fun i ↦ bernoulliMeasure true false (p i)
-  have hp : ∀ i, ξ.real {x | x i = true} = p i := fun i ↦ by
-    rw [show {x : ι → Bool | x i = true} = Function.eval i ⁻¹' ({true} : Set Bool) by
-      ext; simp,
-      (measurePreserving_eval _ i).measureReal_preimage
-        (measurableSet_singleton _).nullMeasurableSet,
-      bernoulliMeasure_real_apply _ (measurableSet_singleton _)]
-    simp
+  have hp : ∀ i, ξ.real {x | x i = true} = p i := measureReal_pi_bernoulliMeasure_eval_eq_true p
   have hlaw : ξ.map occurrences = poissonBinomialMeasure p := by
-    have h := hasLaw_card_filter_mem_pi (fun i ↦ bernoulliMeasure true false (p i))
-      (s := fun _ ↦ {true}) fun _ ↦ (measurableSet_singleton _).nullMeasurableSet
-    have hocc : (occurrences : (ι → Bool) → ℕ) =
-        fun x ↦ (Finset.univ.filter fun i ↦ x i ∈ ({true} : Set Bool)).card := by
-      funext x
-      simp [occurrences_def]
-    rw [hocc, h.map_eq]
-    congr 1
-    funext i
-    apply Subtype.ext
-    simp
+    rw [funext (occurrences_def (ι := ι))]
+    exact (hasLaw_card_filter_pi_bernoulliMeasure_poissonBinomialMeasure (by simp)
+      (measurableSet_singleton _) p).map_eq
   have hint : intensity ξ = ∑ i, unitInterval.toNNReal (p i) := by
     rw [intensity_def]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
